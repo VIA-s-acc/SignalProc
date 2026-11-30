@@ -76,6 +76,7 @@ The script does not replay the run as numbers; it computes it again: every node 
 
 - **Parameters are Python values.** A block form writes a parameter as a literal (`0.5`), a variable (`fs`) or an expression (`fs / 8`). Lengths are computed in the script (`samples_count(0.25, 8000)`), seconds become samples at the input rate (`as_samples("0.1s", x_fs)`), scipy designs the filters, numpy builds the windows and frequency grids.
 - **Rates and coefficient details.** Every signal has its rate `x_fs`, coefficients have a `c_meta` dict: wavelet, extension mode, length, rate. The inverse transform, the threshold and the band tools take them from there, so a new rate or a new wavelet upstream reaches every node downstream.
+- **A region** (`region speech = …`) stands at the top of the script as a string, as in the `.sig`: `speech = "0.42s..1.10s, 1.60s..2.35s"`. The `take` and `splice` blocks turn it into samples at the input rate with the `region_spans` function and clip it to the signal length; a new string is a new region.
 - **A wavelet from a variable** is written `wavelet(name)`. The function takes the Signals filters from the `.npz` when the graph had that wavelet or it is a symlet, `pywt.Wavelet(name)` otherwise, and stops with a clear error for a name found nowhere.
 - **What stays data.** Only external files: audio scipy does not read itself, `.npy`/`.npz` arrays and the filters of «My filters». To take another file, replace the path or the array.
 

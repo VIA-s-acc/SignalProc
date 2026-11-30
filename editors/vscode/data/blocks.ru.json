@@ -6175,5 +6175,75 @@
   ],
   "python": "y = speed(x, 1.25)",
   "title": "Скорость, как у пластинки"
+ },
+ {
+  "about": "Оставляет только участки и склеивает их по порядку — например, чтобы считать спектр только речи",
+  "id": "take",
+  "inputs": [
+   {
+    "name": "in",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "params": [
+   {
+    "about": "Участок: $имя из строки region или интервалы в кавычках, \"0.5s..1.2s, 2s..3s\"; границы в секундах с s или в отсчётах",
+    "choices": [],
+    "default": "0s..1s",
+    "name": "region",
+    "values": {}
+   }
+  ],
+  "python": "y = take_region(x, region_spans(\"0s..1s\", fs, x.shape[1]))",
+  "title": "Участок"
+ },
+ {
+  "about": "Вне участков берёт base, внутри — part, на краях плавный переход: так обрабатывается только часть записи",
+  "id": "splice",
+  "inputs": [
+   {
+    "name": "base",
+    "optional": false,
+    "type": "signal"
+   },
+   {
+    "name": "part",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "params": [
+   {
+    "about": "Участок: $имя из строки region или интервалы в кавычках; границы в секундах с s или в отсчётах",
+    "choices": [],
+    "default": "0s..1s",
+    "name": "region",
+    "values": {}
+   },
+   {
+    "about": "Длина перехода на каждом краю участка, внутри него: отсчёты или секунды с s; 0 — резкая смена",
+    "choices": [],
+    "default": "0.005s",
+    "name": "fade",
+    "values": {}
+   }
+  ],
+  "python": "y = splice_region(base, part, region_spans(\"0s..1s\", fs, base.shape[1]), as_samples(\"0.005s\", fs))",
+  "title": "Вклейка участка"
  }
 ]

@@ -129,7 +129,7 @@ Denoising a fragment against a clean reference: Bayes, Visu, SURE and Minimax ru
 
 ![The Pipeline tab](docs/images/en/pipeline.svg)
 
-An editor of `.sig` graphs built from 137 blocks: the graph lays itself out, every node shows the time and memory of its last run, probes show a signal, a spectrum or numbers.
+An editor of `.sig` graphs built from 139 blocks: the graph lays itself out, every node shows the time and memory of its last run, probes show a signal, a spectrum or numbers.
 
 ![Running the example and switching probes](docs/images/en/pipeline-run.svg)
 

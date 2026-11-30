@@ -15,6 +15,13 @@
     ],
     "description": "Declare a variable; params use it as $name"
   },
+  "Region": {
+    "prefix": "region",
+    "body": [
+      "region ${1:name} = ${2:0.5s}..${3:1.2s}"
+    ],
+    "description": "Declare a region: intervals in seconds or samples; take and splice use it as $name"
+  },
   "Library": {
     "prefix": "use",
     "body": [

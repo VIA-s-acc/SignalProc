@@ -1402,6 +1402,44 @@ def tempo_json():
     return {"fs": fs, "x": floats(x), "stretch": stretch, "shift": shift, "resample": resample}
 
 
+def regions_json():
+    """M12: take and splice over regions, written out sample by sample."""
+    fs = 100
+    n = 40
+    k = np.arange(n)
+    x = np.stack([np.sin(0.3 * k) + 0.2, np.cos(0.7 * k) - 0.1])
+    part = np.stack([0.5 * np.sin(1.1 * k), -0.25 * np.cos(0.4 * k) + 0.3])
+
+    def bound(text):
+        text = text.strip()
+        if text.endswith("s"):
+            v = float(text[:-1]) * fs
+            return int(math.floor(v)) + (1 if v - math.floor(v) >= 0.5 else 0)
+        return int(text)
+
+    def spans(region):
+        out = []
+        for item in region.split(","):
+            lo, hi = (min(bound(b), n) for b in item.split(".."))
+            if lo < hi:
+                out.append((lo, hi))
+        return out
+
+    def weight(i, a, b, fade):
+        def ramp(m):
+            return 1.0 if fade == 0 or m >= fade else 0.5 - 0.5 * math.cos(math.pi * m / fade)
+        return min(ramp(i - a), ramp(b - 1 - i)) if a <= i < b else 0.0
+
+    cases = []
+    for region, fade in [("0.05s..0.12s, 0.2s..0.31s, 0.35s..0.5s", 3), ("3..6, 10..30", 4), ("0..40", 0), ("0.015s..0.385s", 7)]:
+        s = spans(region)
+        taken = [[float(c[i]) for a, b in s for i in range(a, b)] for c in x]
+        w = [max(weight(i, a, b, fade) for a, b in s) if s else 0.0 for i in range(n)]
+        spliced = [[float(x[c][i] * (1 - w[i]) + part[c][i] * w[i]) for i in range(n)] for c in range(2)]
+        cases.append({"region": region, "fade": str(fade), "take": taken, "splice": spliced})
+    return {"fs": fs, "x": [floats(c) for c in x], "part": [floats(c) for c in part], "cases": cases}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", required=True, type=Path)
@@ -1422,7 +1460,7 @@ def main():
                                ("packets.json", packets_json), ("cwt.json", cwt_json),
                                ("processing.json", lambda: processing_json(sample_wav)),
                                ("iir.json", iir_json), ("fir.json", fir_json), ("ops.json", ops_json), ("analysis.json", analysis_json),
-                               ("blocks.json", blocks_json), ("adaptive.json", adaptive_json), ("restoration.json", restoration_json), ("toeplitz.json", toeplitz_json), ("blocks_fx.json", blocks_fx_json), ("blocks_analysis.json", blocks_analysis_json), ("blocks2.json", blocks2_json), ("tempo.json", tempo_json)]:
+                               ("blocks.json", blocks_json), ("adaptive.json", adaptive_json), ("restoration.json", restoration_json), ("toeplitz.json", toeplitz_json), ("blocks_fx.json", blocks_fx_json), ("blocks_analysis.json", blocks_analysis_json), ("blocks2.json", blocks2_json), ("tempo.json", tempo_json), ("regions.json", regions_json)]:
         text = json.dumps(builder(), separators=(",", ":"), allow_nan=False)
         (args.out / file_name).write_text(text + "\n")
     args.tables.parent.mkdir(parents=True, exist_ok=True)

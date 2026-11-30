@@ -475,8 +475,10 @@ ftxui::Element PipelineScreen::inspector_panel(int width, int height) {
                 tail.push_back(text(ellipsize(tr("tui.pipeline.python_line") + ": " + code, width, ui_.caps.glyphs == GlyphMode::ascii)) | fg(th.dim, ui_));
             if (it->bypass) tail.push_back(text(tr("tui.pipeline.state.bypassed")) | fg(th.warn, ui_));
             const auto run = model_->run_view();
-            if (const auto r = run.nodes.find(it->id); r != run.nodes.end() && !r->second.status.message.empty())
-                for (const auto& line : wrap_words(r->second.status.message, std::max(8, width))) tail.push_back(text(line) | fg(th.err, ui_));
+            if (const auto r = run.nodes.find(it->id); r != run.nodes.end() && !r->second.status.message.empty()) {
+                const auto color = r->second.status.state == pipeline::NodeState::failed ? th.err : th.warn;
+                for (const auto& line : wrap_words(r->second.status.message, std::max(8, width))) tail.push_back(text(line) | fg(color, ui_));
+            }
             const auto key = it->id + "#" + std::to_string(param_);
             const auto follow = key != param_follow_ ? std::optional{param_} : std::nullopt;
             param_follow_ = key;

@@ -184,6 +184,19 @@ core::Result<std::string> cut(const NodeIo& io, Emitter& em) {
     return fmt::format("{} = {}[:, {}:{}]", io.out[0], io.in[0], b, e);
 }
 
+core::Result<std::string> take_form(const NodeIo& io, Emitter& em) {
+    em.function("region_spans");
+    em.function("take_region");
+    return fmt::format("{0} = take_region({1}, region_spans({2}, {3}, {1}.shape[1]))", io.out[0], io.in[0], em.expr(io, "region"), io.in_fs[0]);
+}
+
+core::Result<std::string> splice_form(const NodeIo& io, Emitter& em) {
+    em.function("region_spans");
+    em.function("splice_region");
+    return fmt::format("{0} = splice_region({1}, {2}, region_spans({3}, {4}, {1}.shape[1]), {5})", io.out[0], io.in[0], io.in[1], em.expr(io, "region"), io.in_fs[0],
+                       samples_expr(io, em, "fade", io.in_fs[0]));
+}
+
 core::Result<std::string> merge(const NodeIo& io, Emitter& em) {
     em.function("merge_signals");
     return fmt::format("{} = merge_signals({}, {})", io.out[0], io.in[0], io.in[1]);
@@ -404,7 +417,7 @@ void register_basic_forms(std::vector<PyForm>& out) {
              {"pad", pad}, {"concat", concat}, {"multiply", multiply}, {"window", window}, {"fade", fade}, {"invert", invert}, {"abs", absolute}, {"square", square},
              {"diff", diff}, {"cumsum", cumsum}, {"softclip", softclip}, {"dc_offset", dc_offset}, {"trim_silence", trim_silence}, {"affine", affine}, {"math", math},
              {"binary", binary}, {"repeat", repeat}, {"select_channel", select_channel}, {"channel_delay", channel_delay}, {"stereo_width", stereo_width},
-             {"balance", balance}, {"sample_hold", sample_hold}, {"dc_block", dc_block}, {"add_noise", add_noise}, {"chirp", chirp}, {"osc", osc}})
+             {"balance", balance}, {"sample_hold", sample_hold}, {"dc_block", dc_block}, {"add_noise", add_noise}, {"chirp", chirp}, {"osc", osc}, {"take", take_form}, {"splice", splice_form}})
         out.push_back({id, 1e-12, fn});
     out.push_back({"gen", 1e-12, gen});
     out.push_back({"gain", 1e-12, gain});

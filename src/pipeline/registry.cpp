@@ -10,6 +10,7 @@
 
 #include "i18n/i18n.hpp"
 #include "pipeline/block.hpp"
+#include "pipeline/region.hpp"
 
 namespace signals::pipeline {
 namespace {
@@ -34,6 +35,7 @@ const std::vector<BlockType>& registry() {
         register_spectral_blocks(out);
         register_analysis_blocks(out);
         register_tempo_blocks(out);
+        register_region_blocks(out);
         return out;
     }();
     return all;
@@ -154,6 +156,11 @@ core::Result<Params> resolve_params(const BlockType& t, const Params& given) {
             break;
         case ParamSpec::Kind::gains:
             if (!gains_valid(value)) return std::unexpected{bad("pipeline.error.bad_gains", p, value)};
+            break;
+        case ParamSpec::Kind::region:
+            if (const auto r = parse_region(value); !r)
+                return std::unexpected{core::Error{core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.error.bad_region")), fmt::arg("param", p.name),
+                                                                                       fmt::arg("value", value), fmt::arg("why", r.error().message))}};
             break;
         case ParamSpec::Kind::text:
         case ParamSpec::Kind::path: break;

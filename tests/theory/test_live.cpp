@@ -31,7 +31,7 @@ TEST_CASE("substitution formats checks and marks missing values", "[theory][live
     CHECK(placeholders("{{a}} и {{ b.c }} {{a}}") == std::vector<std::string>{"a", "b.c"});
 }
 
-TEST_CASE("the block catalogue has 29 core blocks with known sections", "[theory][live]") {
+TEST_CASE("the block catalogue has 30 core blocks with known sections", "[theory][live]") {
     std::size_t core = 0;
     for (const auto& b : block_catalog()) {
         INFO(b.id);
@@ -39,7 +39,7 @@ TEST_CASE("the block catalogue has 29 core blocks with known sections", "[theory
         CHECK((!b.values.empty() || b.id == "reverse"));
         core += b.tier == Tier::core ? 1 : 0;
     }
-    CHECK(core == 29);
+    CHECK(core == 30);
     REQUIRE(find_block("dwt"));
     CHECK(find_block("dwt")->section == "dwt-mallat");
     CHECK(find_block("nope") == nullptr);

@@ -25,6 +25,8 @@ add_library(signals_pipeline STATIC
   blocks_spectral.cpp
   blocks_analysis.cpp
   blocks_tempo.cpp
+  blocks_region.cpp
+  region.cpp
   sig.cpp
   migrate.cpp
   renames.cpp

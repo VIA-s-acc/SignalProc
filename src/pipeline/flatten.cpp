@@ -12,6 +12,7 @@
 #include "core/expr.hpp"
 #include "i18n/i18n.hpp"
 #include "pipeline/block.hpp"
+#include "pipeline/region.hpp"
 
 namespace signals::pipeline {
 namespace {
@@ -34,7 +35,7 @@ bool plain_number(std::string_view s) {
 }
 
 bool numeric(Kind k) { return k == Kind::integer || k == Kind::real; }
-bool textual(Kind k) { return k == Kind::text || k == Kind::path || k == Kind::gains; }
+bool textual(Kind k) { return k == Kind::text || k == Kind::path || k == Kind::gains || k == Kind::region; }
 
 core::Error fault(std::string message) { return {core::Errc::invalid_argument, std::move(message)}; }
 
@@ -461,6 +462,12 @@ std::expected<PipelineDoc, SigError> flatten(const PipelineDoc& doc, const Flatt
     if (doc.version < 2) return out;
     const auto scope = resolve_lets(doc.lets);
     if (!scope) return std::unexpected{scope.error()};
+    for (const auto& l : doc.lets) {
+        if (!l.region) continue;
+        const auto text = substitute("$" + l.name, *scope, Kind::region);
+        if (!text) return std::unexpected{SigError{l.line, 0, "region " + l.name + ": " + text.error().message}};
+        if (const auto region = parse_region(*text); !region) return std::unexpected{SigError{l.line, 0, "region " + l.name + ": " + region.error().message}};
+    }
     for (auto& p : out.probes) {
         if (p.at.node.find('/') == std::string::npos) continue;
         const std::vector<NodeDecl>* nodes = &doc.nodes;

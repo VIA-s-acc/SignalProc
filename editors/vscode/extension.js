@@ -123,7 +123,7 @@ function activate(context) {
         if (name) {
           const found = sig.letsOf(document.getText()).find((l) => l.name === name);
           const md = new vscode.MarkdownString();
-          if (found) md.appendCodeblock(`let ${found.name} = ${found.value}`, 'signals-sig');
+          if (found) md.appendCodeblock(`${found.region ? 'region' : 'let'} ${found.name} = ${found.value}`, 'signals-sig');
           else md.appendMarkdown(preview.say(ru, 'unknownVariable', { name }));
           return new vscode.Hover(md);
         }

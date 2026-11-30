@@ -38,6 +38,7 @@ struct LetDecl {
     std::string name, value;
     int line = 0;
     Comments comments = {};
+    bool region = false;
 };
 
 struct PortRef {

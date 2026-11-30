@@ -35,6 +35,7 @@ One statement per line. The order of lines does not matter: a wire may come befo
 
 - `pipeline "name" v2` — the header: the graph name in quotes and the format version. The current version is `v2`. The program reads `v1` files itself and migrates them to `v2` when it opens them (section «Format versions»).
 - `let name = value` — a variable (section «Variables»).
+- `region name = from..to, …` — a region: a named list of time intervals (section «Regions»).
 - `node id = block(param=value, …)` — a node. The id consists of Latin letters, digits and underscores and starts with a letter or `_`; ids are unique. Parameters are comma-separated in any order; omitted ones take their defaults, so `add()` and plain `add` are the same. A line may break inside the parentheses.
 - `node id = block(…) bypass` — the node is bypassed: its input goes straight to its output and the block is not computed. Only blocks whose input and output have the same type can be bypassed.
 - `a -> b -> c` — a chain of wires: the output of `a` into `b`, the output of `b` into `c`. A port follows a dot: `x -> pr.ref`, `sum -> pr.in`, `lms.e -> out`. A port is not allowed in the middle of a chain; split such a chain into two lines.
@@ -99,6 +100,35 @@ Where else variables show:
 - **«Pipeline».** The «Variables» panel (reach it with `Tab`): `↑↓` choose, `Enter` edits the value, `+` adds one (`name = value`), `Del` removes it, `S` sweeps it. The program does not remove a variable in use and names its nodes. Nodes that use the chosen variable are highlighted in the graph. The inspector shows such a parameter as `$lv → 2`; the `←→` arrows leave it alone and `Enter` edits the text.
 - **Python.** `signals python` writes the variables at the top of the script as Python variables (`lv = 3`), and the notebook in the «Graph parameters» cell; parameters given by a variable refer to it (`level=lv`). Change a value and the script skips the check against the program and computes with the new values.
 - **VS Code.** The extension highlights `let` and `$name`, offers the file's variables after `$` and shows the `let` line on hover.
+
+### Regions {#sig-regions}
+
+A region is a named list of time intervals. The `take` block keeps only the region of a signal, and the `splice` block processes only the region.
+
+```sig
+region speech = 0.42s..1.10s, 1.60s..2.35s
+region click  = 12000..12480
+
+node x  = wav(path="talk.wav")
+node a  = take(region=$speech)
+node fx = denoise(wavelet=db4)
+node y  = splice(region=$speech, fade=0.005s)
+x -> a
+x -> fx -> y.part
+x -> y.base
+```
+
+- **Intervals.** `from..to` in seconds with `s` (`0.42s`) or in samples as a whole number (`12000`); the right bound is not included. Samples are counted at the input rate of the block that uses the region. All bounds of one region are either seconds or samples. The intervals go in ascending order and do not overlap; otherwise the `region` line is reported as an error. A bound may be a variable: `region speech = 0s..$t`.
+- **A region is a variable too.** It is referred to like a variable, `$speech`, and its name must differ from the variables' names. A file's region is not visible inside your own block: pass it as a parameter (`block clean(part=0s..1s)`, called as `clean(part=$speech)`). Written directly in a parameter, a list goes in quotes: `take(region="0.5s..1.2s, 2s..3s")`; a single interval needs no quotes.
+- **`take(region=…)`** joins the pieces of the region in order — for example, to take the spectrum of the speech alone.
+- **`splice(region=…, fade=…)`.** The `base` and `part` inputs have the same length, number of channels and rate. Outside the region the output equals `base`, inside it `part`; at each edge of an interval, inside it, there is a crossfade of length `fade` (a raised cosine, `0.005s` by default; `0` switches at once).
+- **Past the end of the signal.** An interval is clipped to the signal length. An interval that lies entirely past the end is skipped, and the block leaves a note: in «Pipeline» in the node inspector, in `signals run` after the node table, in `--json` in the node's `message` field. If the whole region lies past the end, `take` gives an empty output.
+
+Where regions show up as well:
+
+- **Command line.** `--set speech=1s..2s` changes a region like a variable; a wrong region is reported at once.
+- **Python.** `signals python` writes a region at the top of the script as a string (`speech = "0.42s..1.10s, 1.60s..2.35s"`), and `take` and `splice` turn it into samples with the `region_spans` function. Change the string and the script computes with the new region.
+- **VS Code.** The extension highlights `region`, offers regions after `$` too and shows the `region` line on hover.
 
 ### Your own blocks {#sig-own-blocks}
 
