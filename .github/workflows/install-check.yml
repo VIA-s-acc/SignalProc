@@ -87,5 +87,6 @@ jobs:
           signals --version | grep -qF "$version"
           brew test "signals@$minor"
           for formula in $(gh api repos/VIA-s-acc/homebrew-signals/contents/Formula --jq '.[].name' | sed -n 's/\.rb$//p'); do
+            if brew commands --quiet | grep -qx trust; then brew trust --formula "VIA-s-acc/signals/$formula"; fi
             brew fetch --formula "VIA-s-acc/signals/$formula"
           done
