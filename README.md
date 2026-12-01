@@ -44,7 +44,7 @@ Builds are on the [Releases](https://github.com/VIA-s-acc/SignalProc/releases) p
 
 | System | Archive |
 |---|---|
-| macOS 14 or newer, Apple Silicon and Intel | `signals-vX.Y.Z-macos-universal.tar.gz` (up to 0.8.0: `macos-arm64`, Apple Silicon only) |
+| macOS 14 or newer, Apple Silicon and Intel | `signals-vX.Y.Z-macos-universal.tar.gz` (0.3.0 to 0.8.0 inclusive: `macos-arm64`, Apple Silicon only; universal since 0.9.0) |
 | Linux x86_64, glibc 2.28 or newer (Ubuntu 20.04, Debian 10, RHEL 8) | `signals-vX.Y.Z-linux-x86_64.tar.gz` |
 | Windows 10 and 11, x86_64 | `signals-vX.Y.Z-windows-x86_64.zip` |
 

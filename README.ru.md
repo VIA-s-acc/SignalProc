@@ -44,7 +44,7 @@ brew install VIA-s-acc/signals/signals@0.9
 
 | Система | Архив |
 |---|---|
-| macOS 14 и новее, Apple Silicon и Intel | `signals-vX.Y.Z-macos-universal.tar.gz` (до 0.8.0 — `macos-arm64`, только Apple Silicon) |
+| macOS 14 и новее, Apple Silicon и Intel | `signals-vX.Y.Z-macos-universal.tar.gz` (с 0.3.0 по 0.8.0 включительно — `macos-arm64`, только Apple Silicon; с 0.9.0 — универсальная) |
 | Linux x86_64, glibc 2.28 и новее (Ubuntu 20.04, Debian 10, RHEL 8) | `signals-vX.Y.Z-linux-x86_64.tar.gz` |
 | Windows 10 и 11, x86_64 | `signals-vX.Y.Z-windows-x86_64.zip` |
 
