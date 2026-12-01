@@ -6175,5 +6175,75 @@
   ],
   "python": "y = speed(x, 1.25)",
   "title": "Speed, like a record"
+ },
+ {
+  "about": "Keeps only the region and joins its pieces in order — for example, to take the spectrum of the speech alone",
+  "id": "take",
+  "inputs": [
+   {
+    "name": "in",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "params": [
+   {
+    "about": "The region: $name from a region line or intervals in quotes, \"0.5s..1.2s, 2s..3s\"; bounds in seconds with s or in samples",
+    "choices": [],
+    "default": "0s..1s",
+    "name": "region",
+    "values": {}
+   }
+  ],
+  "python": "y = take_region(x, region_spans(\"0s..1s\", fs, x.shape[1]))",
+  "title": "Take region"
+ },
+ {
+  "about": "Takes base outside the region and part inside it, with a smooth edge: this way only a part of the recording is processed",
+  "id": "splice",
+  "inputs": [
+   {
+    "name": "base",
+    "optional": false,
+    "type": "signal"
+   },
+   {
+    "name": "part",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "outputs": [
+   {
+    "name": "out",
+    "optional": false,
+    "type": "signal"
+   }
+  ],
+  "params": [
+   {
+    "about": "The region: $name from a region line or intervals in quotes; bounds in seconds with s or in samples",
+    "choices": [],
+    "default": "0s..1s",
+    "name": "region",
+    "values": {}
+   },
+   {
+    "about": "Length of the crossfade at each edge, inside the region: samples or seconds with s; 0 switches at once",
+    "choices": [],
+    "default": "0.005s",
+    "name": "fade",
+    "values": {}
+   }
+  ],
+  "python": "y = splice_region(base, part, region_spans(\"0s..1s\", fs, base.shape[1]), as_samples(\"0.005s\", fs))",
+  "title": "Splice region"
  }
 ]

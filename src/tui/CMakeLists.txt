@@ -45,6 +45,7 @@ add_library(signals_tui STATIC
   shell/errors.cpp
   screens/signal_model.cpp
   screens/signal_screen.cpp
+  screens/region_ui.cpp
   screens/filters_model.cpp
   screens/filters_screen.cpp
   screens/explain_model.cpp

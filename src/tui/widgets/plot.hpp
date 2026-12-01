@@ -2,6 +2,7 @@
 
 #include <functional>
 #include <optional>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -38,6 +39,11 @@ struct Envelope {
     std::size_t samples = 0;
 };
 
+struct Band {
+    double from = 0, to = 0;
+    std::string label = {};
+};
+
 struct PlotSpec {
     Axis x = {}, y = {};
     std::vector<Trace> traces = {};
@@ -45,6 +51,7 @@ struct PlotSpec {
     std::optional<double> cursor_a = {}, cursor_b = {};
     std::optional<double> playhead = {};
     std::optional<std::pair<double, double>> selection = {};
+    std::vector<Band> bands = {};
     std::vector<double> x_marks = {};
     std::vector<double> y_marks = {};
     bool labels = true;

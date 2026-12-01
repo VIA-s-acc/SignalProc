@@ -1,6 +1,6 @@
-const KEYWORDS = ['pipeline', 'use', 'let', 'block', 'in', 'out', 'node', 'probe'];
-const BOUNDARY = /^\s*(?:(?:pipeline|probe|let|block|use)\b|(?:in|out)\s+[A-Za-z_]|\})/;
-const LET_LINE = /^\s*let\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
+const KEYWORDS = ['pipeline', 'use', 'let', 'region', 'block', 'in', 'out', 'node', 'probe'];
+const BOUNDARY = /^\s*(?:(?:pipeline|probe|let|region|block|use)\b|(?:in|out)\s+[A-Za-z_]|\})/;
+const LET_LINE = /^\s*(let|region)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
 function letValue(rest) {
   const text = rest.trim();
@@ -21,7 +21,10 @@ function letsOf(text) {
   const out = [];
   text.split('\n').forEach((line, index) => {
     const m = LET_LINE.exec(line);
-    if (m) out.push({ name: m[1], value: letValue(m[2]), line: index });
+    if (!m) return;
+    const found = { name: m[2], value: letValue(m[3]), line: index };
+    if (m[1] === 'region') found.region = true;
+    out.push(found);
   });
   return out;
 }

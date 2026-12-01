@@ -15,6 +15,7 @@
 #include <ftxui/screen/box.hpp>
 
 #include "audio/player.hpp"
+#include "core/error.hpp"
 #include "theory/live.hpp"
 #include "tui/data/session.hpp"
 #include "tui/jobs/jobs.hpp"
@@ -92,6 +93,8 @@ struct UiContext {
     std::filesystem::path repo_root;
     std::function<void(TheoryPage)> open_theory;
     std::function<void(std::string)> notice;
+    std::function<core::Result<std::string>(std::string name, std::string value)> put_region;
+    std::function<std::vector<std::string>()> region_names;
     std::shared_ptr<LearnState> learn;
     std::function<int()> reserved_rows;
 };

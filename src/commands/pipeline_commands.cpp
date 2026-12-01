@@ -427,6 +427,15 @@ private:
             row(state_mark(state), call, block_of(call), "", ms, bytes);
             for (const auto m : members) node_row(m, inner_id(m));
         }
+        for (const auto i : g.order) {
+            const auto& s = r.nodes[i];
+            if (s.state == pipeline::NodeState::failed || s.message.empty()) continue;
+            for (std::size_t at = 0; at <= s.message.size();) {
+                const auto end = std::min(s.message.find('\n', at), s.message.size());
+                out << fmt::format(fmt::runtime(tr("pipeline.cli.note")), fmt::arg("node", s.id), fmt::arg("message", s.message.substr(at, end - at))) << '\n';
+                at = end + 1;
+            }
+        }
         if (!r.probes.empty()) out << tr("pipeline.cli.probes") << '\n';
         for (const auto& [name, value] : r.probes) {
             const auto j = summary(value, listed);

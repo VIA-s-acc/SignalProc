@@ -61,12 +61,12 @@ bool Harness::wheel(int x, int y, bool up, bool shift) {
     return send(mouse(up ? ftxui::Mouse::WheelUp : ftxui::Mouse::WheelDown, ftxui::Mouse::Pressed, x, y, shift, false));
 }
 
-bool Harness::drag(int x0, int y0, int x1, int y1, bool ctrl) {
-    bool handled = send(mouse(ftxui::Mouse::Left, ftxui::Mouse::Pressed, x0, y0, false, ctrl));
+bool Harness::drag(int x0, int y0, int x1, int y1, bool ctrl, bool shift) {
+    bool handled = send(mouse(ftxui::Mouse::Left, ftxui::Mouse::Pressed, x0, y0, shift, ctrl));
     const int steps = 4;
     for (int k = 1; k <= steps; ++k)
-        handled = send(mouse(ftxui::Mouse::Left, ftxui::Mouse::Moved, x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps, false, ctrl)) || handled;
-    return send(mouse(ftxui::Mouse::Left, ftxui::Mouse::Released, x1, y1, false, ctrl)) || handled;
+        handled = send(mouse(ftxui::Mouse::Left, ftxui::Mouse::Moved, x0 + (x1 - x0) * k / steps, y0 + (y1 - y0) * k / steps, shift, ctrl)) || handled;
+    return send(mouse(ftxui::Mouse::Left, ftxui::Mouse::Released, x1, y1, shift, ctrl)) || handled;
 }
 
 bool Harness::right_click(int x, int y) {

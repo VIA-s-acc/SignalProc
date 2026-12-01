@@ -138,6 +138,9 @@ std::vector<std::string> candidates(const pipeline::ParamSpec& s, const std::str
     case Kind::range:
         for (const char* r : {"1..1", "2..2", "1..2", "2..3", "1..3"}) add(r);
         break;
+    case Kind::region:
+        for (const char* value : {"0.02s..0.1s", "0.05s..0.2s", "0s..0.1s, 0.15s..0.2s", "100..900"}) add(value);
+        break;
     case Kind::sigma:
         for (const char* value : {"0.1", "0.5", "1", "mad_d1"}) add(value);
         break;

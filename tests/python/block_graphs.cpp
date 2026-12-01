@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <map>
+#include <tuple>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -135,6 +136,15 @@ std::vector<BlockGraph> block_graphs(const pipeline::BlockType& t, const std::fi
             if (t.id == "iir" && (value == "bandpass" || value == "bandstop")) params["cutoff"] = "\"500, 1500\"";
             const auto name = t.id + "-" + p.name + "-" + value;
             out.push_back({name, graph_text(t, name, params)});
+        }
+    }
+    if (t.id == "take" || t.id == "splice") {
+        for (const auto& [suffix, region, fade] : std::initializer_list<std::tuple<const char*, const char*, const char*>>{
+                 {"-pieces", "\"0.02s..0.05s, 0.1s..0.2s, 0.24s..0.3s\"", "0.004s"}, {"-samples", "\"40..400, 1000..1990\"", "25"}}) {
+            auto params = paths;
+            params["region"] = region;
+            if (t.id == "splice") params["fade"] = fade;
+            out.push_back({t.id + suffix, graph_text(t, t.id + suffix, params)});
         }
     }
     if (t.id == "wav") out.push_back({"wav-npz-only", graph_text(t, "wav-npz-only", {{"path", quoted(dir / "only.npz")}, {"rate", "8000"}})});

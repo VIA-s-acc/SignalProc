@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "core/memory.hpp"
@@ -20,7 +21,8 @@ public:
     explicit ResultCache(std::size_t budget_bytes);
 
     Outputs get(std::uint64_t key);
-    void put(std::uint64_t key, Outputs values);
+    void put(std::uint64_t key, Outputs values, std::string note = {});
+    std::string note(std::uint64_t key) const;
     std::size_t bytes() const;
     std::size_t size() const;
     std::size_t budget() const { return budget_; }
@@ -30,6 +32,7 @@ private:
         std::uint64_t key;
         Outputs values;
         std::size_t bytes;
+        std::string note = {};
     };
 
     std::size_t budget_;

@@ -12,6 +12,7 @@
 #include "core/expr.hpp"
 #include "i18n/i18n.hpp"
 #include "pipeline/block.hpp"
+#include "pipeline/region.hpp"
 
 namespace signals::pipeline {
 namespace {
@@ -34,7 +35,7 @@ bool plain_number(std::string_view s) {
 }
 
 bool numeric(Kind k) { return k == Kind::integer || k == Kind::real; }
-bool textual(Kind k) { return k == Kind::text || k == Kind::path || k == Kind::gains; }
+bool textual(Kind k) { return k == Kind::text || k == Kind::path || k == Kind::gains || k == Kind::region; }
 
 core::Error fault(std::string message) { return {core::Errc::invalid_argument, std::move(message)}; }
 
@@ -137,7 +138,7 @@ std::expected<Scope, SigError> resolve_lets(std::span<const LetDecl> lets) {
     for (const auto& l : lets) scope.values.emplace(l.name, l.value);
     Expander expander{scope};
     for (const auto& l : lets)
-        if (auto r = expander.resolve(l.name, Kind::real); !r) return std::unexpected{SigError{l.line, 0, "let " + l.name + ": " + r.error().message}};
+        if (auto r = expander.resolve(l.name, Kind::real); !r) return std::unexpected{SigError{l.line, 0, (l.region ? "region " : "let ") + l.name + ": " + r.error().message}};
     return scope;
 }
 
@@ -176,6 +177,40 @@ std::vector<LetValue> let_values(std::span<const LetDecl> lets) {
             if (auto text = substitute("$" + l.name, *scope, Kind::text)) v.expanded = std::move(*text);
         }
         out.push_back(std::move(v));
+    }
+    return out;
+}
+
+std::vector<NamedRegion> regions_of(const PipelineDoc& doc) {
+    std::vector<NamedRegion> out;
+    const auto scope = resolve_lets(doc.lets);
+    if (!scope) return out;
+    for (const auto& l : doc.lets) {
+        if (!l.region) continue;
+        const auto text = substitute("$" + l.name, *scope, Kind::region);
+        if (!text) continue;
+        if (auto region = parse_region(*text)) out.push_back({l.name, std::move(*region)});
+    }
+    return out;
+}
+
+std::string rename_variable_in(std::string_view text, std::string_view from, std::string_view to) {
+    std::string out;
+    for (std::size_t at = 0; at < text.size();) {
+        if (text[at] != '$') {
+            out += text[at++];
+            continue;
+        }
+        if (at + 1 < text.size() && text[at + 1] == '$') {
+            out += "$$";
+            at += 2;
+            continue;
+        }
+        auto end = at + 1;
+        while (end < text.size() && name_char(text[end])) ++end;
+        const auto name = text.substr(at + 1, end - at - 1);
+        out += "$" + std::string{name == from ? to : name};
+        at = end;
     }
     return out;
 }
@@ -461,6 +496,12 @@ std::expected<PipelineDoc, SigError> flatten(const PipelineDoc& doc, const Flatt
     if (doc.version < 2) return out;
     const auto scope = resolve_lets(doc.lets);
     if (!scope) return std::unexpected{scope.error()};
+    for (const auto& l : doc.lets) {
+        if (!l.region) continue;
+        const auto text = substitute("$" + l.name, *scope, Kind::region);
+        if (!text) return std::unexpected{SigError{l.line, 0, "region " + l.name + ": " + text.error().message}};
+        if (const auto region = parse_region(*text); !region) return std::unexpected{SigError{l.line, 0, "region " + l.name + ": " + region.error().message}};
+    }
     for (auto& p : out.probes) {
         if (p.at.node.find('/') == std::string::npos) continue;
         const std::vector<NodeDecl>* nodes = &doc.nodes;

@@ -10,6 +10,7 @@
 
 #include "core/error.hpp"
 #include "pipeline/block.hpp"
+#include "pipeline/region.hpp"
 #include "pipeline/sig.hpp"
 
 namespace signals::pipeline {
@@ -23,6 +24,11 @@ struct FlattenOptions {
     bool partial = false;
 };
 
+struct NamedRegion {
+    std::string name;
+    std::vector<Interval> intervals;
+};
+
 struct LetValue {
     std::string name, text;
     std::optional<double> number;
@@ -33,6 +39,8 @@ std::expected<Scope, SigError> resolve_lets(std::span<const LetDecl> lets);
 core::Result<std::string> substitute(std::string_view value, const Scope& scope, ParamSpec::Kind kind);
 std::vector<std::string> variables_in(std::string_view value);
 std::vector<LetValue> let_values(std::span<const LetDecl> lets);
+std::vector<NamedRegion> regions_of(const PipelineDoc& doc);
+std::string rename_variable_in(std::string_view text, std::string_view from, std::string_view to);
 std::expected<PipelineDoc, SigError> flatten(const PipelineDoc& doc, const FlattenOptions& options = {});
 std::vector<BlockType> own_block_types(const PipelineDoc& doc);
 

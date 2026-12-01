@@ -16,7 +16,7 @@
 namespace signals::pipeline {
 
 struct ParamSpec {
-    enum class Kind { integer, real, text, choice, path, range, samples, sigma, gains };
+    enum class Kind { integer, real, text, choice, path, range, samples, sigma, gains, region };
     std::string name;
     Kind kind = Kind::text;
     std::string fallback;
@@ -39,6 +39,7 @@ struct RunContext {
     std::filesystem::path base_dir;
     core::ProgressSink* progress = nullptr;
     std::vector<bool> owned = {};
+    std::vector<std::string>* notes = nullptr;
 };
 
 // The executor marks an input as owned when the block is its only reader, nothing caches it and no probe looks at it;
@@ -67,6 +68,10 @@ inline std::filesystem::path utf8_path(std::string_view text) {
 }
 
 inline bool cancelled(const RunContext& ctx) { return ctx.progress && ctx.progress->cancelled(); }
+
+inline void note(const RunContext& ctx, std::string text) {
+    if (ctx.notes && !text.empty()) ctx.notes->push_back(std::move(text));
+}
 
 using RunFn = std::function<core::Result<std::vector<Value>>(const RunContext&, std::span<const Value>, const Params&)>;
 
@@ -107,5 +112,6 @@ void register_effect_blocks(std::vector<BlockType>& out);
 void register_spectral_blocks(std::vector<BlockType>& out);
 void register_analysis_blocks(std::vector<BlockType>& out);
 void register_tempo_blocks(std::vector<BlockType>& out);
+void register_region_blocks(std::vector<BlockType>& out);
 
 }  // namespace signals::pipeline

@@ -20,7 +20,13 @@ Outputs ResultCache::get(std::uint64_t key) {
     return it->second->values;
 }
 
-void ResultCache::put(std::uint64_t key, Outputs values) {
+std::string ResultCache::note(std::uint64_t key) const {
+    std::lock_guard lock{mutex_};
+    const auto it = index_.find(key);
+    return it == index_.end() ? std::string{} : it->second->note;
+}
+
+void ResultCache::put(std::uint64_t key, Outputs values, std::string note) {
     if (!values) return;
     const auto size = outputs_bytes(*values);
     std::lock_guard lock{mutex_};
@@ -30,7 +36,7 @@ void ResultCache::put(std::uint64_t key, Outputs values) {
         index_.erase(it);
     }
     if (size > budget_) return;
-    recent_.push_front({key, std::move(values), size});
+    recent_.push_front({key, std::move(values), size, std::move(note)});
     index_[key] = recent_.begin();
     bytes_ += size;
     while (bytes_ > budget_ && !recent_.empty()) {

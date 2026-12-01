@@ -211,7 +211,7 @@ private:
             status_[i].shapes.clear();
             for (const auto& v : *outputs_[i]) status_[i].shapes.push_back(shape_of(v));
                 }
-                return set(i, NodeState::cached);
+                return set(i, NodeState::cached, cache_.note(keys_[i]));
             }
         std::vector<Value> copies;
         std::span<const Value> inputs;
@@ -271,8 +271,9 @@ private:
         const auto wall0 = std::chrono::steady_clock::now();
         const auto cpu0 = thread_cpu_seconds();
         core::Result<std::vector<Value>> result = std::vector<Value>{};
+        std::vector<std::string> notes;
         try {
-            result = n.type->run(RunContext{g_.base_dir, &progress, std::move(owned)}, inputs, n.params);
+            result = n.type->run(RunContext{g_.base_dir, &progress, std::move(owned), &notes}, inputs, n.params);
         } catch (const std::bad_alloc&) {
             result = core::make_error(core::Errc::invalid_argument, tr("pipeline.run.out_of_memory"));
         } catch (const std::exception& e) {
@@ -294,10 +295,12 @@ private:
             status_[i].shapes.clear();
             for (const auto& v : *produced) status_[i].shapes.push_back(shape_of(v));
         }
-        if (!n.type->side_effect) cache_.put(keys_[i], produced);
+        std::string message;
+        for (const auto& line : notes) message += (message.empty() ? "" : "\n") + line;
+        if (!n.type->side_effect) cache_.put(keys_[i], produced, message);
         outputs_[i] = produced;
         fresh_[i] = std::move(produced);
-        set(i, NodeState::done);
+        set(i, NodeState::done, std::move(message));
     }
 
     bool stealable(const Source& s) const {

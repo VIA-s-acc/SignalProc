@@ -14,6 +14,17 @@ test('lists the variables of a file with their lines', () => {
   ]);
 });
 
+test('lists regions with the variables and marks them', () => {
+  const regions = 'pipeline "r" v2\nregion speech = 0.42s..1.10s, 1.60s..2.35s  # by ear\nlet t = 1\n';
+  assert.deepStrictEqual(sig.letsOf(regions), [
+    { name: 'speech', value: '0.42s..1.10s, 1.60s..2.35s', line: 1, region: true },
+    { name: 't', value: '1', line: 2 },
+  ]);
+  assert.ok(sig.KEYWORDS.includes('region'));
+  assert.ok(sig.BOUNDARY.test('region speech = 0s..1s'));
+  assert.ok(new RegExp(grammar.repository.let.begin).test('region speech = 0s..1s'));
+});
+
 test('completes a variable after an odd run of dollars only', () => {
   assert.strictEqual(sig.variablePrefix('node g = gen(rate=$f'), 'f');
   assert.strictEqual(sig.variablePrefix('node g = gen(rate=$'), '');

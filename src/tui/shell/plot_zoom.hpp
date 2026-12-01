@@ -28,6 +28,7 @@ public:
     std::vector<MenuItem> menu(int x, int y, UiContext& ui);
     std::vector<PlotExport> exports() const;
     std::optional<Axis> view(std::string_view id) const;
+    std::optional<double> value_at(int x, int y, std::string_view prefix) const;
     ftxui::Box box(std::string_view id) const;
 
 private:

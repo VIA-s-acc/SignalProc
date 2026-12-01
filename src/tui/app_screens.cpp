@@ -3,7 +3,11 @@
 #include "tui/screens/pipeline_screen.hpp"
 
 #include <optional>
+#include <string>
 #include <utility>
+#include <vector>
+
+#include <fmt/format.h>
 
 #include "core/bank.hpp"
 #include "i18n/i18n.hpp"
@@ -64,6 +68,19 @@ std::vector<std::shared_ptr<TabScreen>> make_app_screens(UiContext& ui, AppModel
         const auto d = signal->data();
         return d ? std::optional{d->path} : std::nullopt;
     });
+    ui.region_names = [pipeline = models.pipeline] {
+        std::vector<std::string> names;
+        for (const auto& l : pipeline->doc().lets)
+            if (l.region) names.push_back(l.name);
+        return names;
+    };
+    ui.put_region = [pipeline = models.pipeline](std::string name, std::string value) -> core::Result<std::string> {
+        if (pipeline->doc().nodes.empty()) return core::make_error(core::Errc::invalid_argument, tr("tui.region.no_graph"));
+        const auto added = pipeline->put_region(name, value);
+        if (!added) return std::unexpected{added.error()};
+        return fmt::format(fmt::runtime(tr(*added ? "tui.region.added" : "tui.region.updated")), fmt::arg("name", name), fmt::arg("region", value),
+                           fmt::arg("graph", pipeline->doc().name));
+    };
     ui.open_theory = [nav = models.theory, &ui](TheoryPage page) {
         const bool card = page.link.kind == TheoryLink::Kind::card;
         nav->open(std::move(page));

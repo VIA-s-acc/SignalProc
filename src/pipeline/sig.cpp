@@ -9,6 +9,7 @@
 
 #include "i18n/i18n.hpp"
 #include "pipeline/flatten.hpp"
+#include "pipeline/region.hpp"
 #include "pipeline/renames.hpp"
 
 namespace signals::pipeline {
@@ -164,10 +165,11 @@ private:
         } else if (directive_ahead(word, rest_of_line())) {
             if (version_ < 2) fail(line, column, fmt::format(fmt::runtime(tr("pipeline.sig.v2_directive")), fmt::arg("word", word)));
             if (!document && word != "let") fail(line, column, fmt::format(fmt::runtime(tr("pipeline.blocks.nested")), fmt::arg("word", word)));
-            if (word != "let") fail(line, column, fmt::format(fmt::runtime(tr("pipeline.sig.unknown_directive")), fmt::arg("word", word)));
+            if (word != "let" && word != "region") fail(line, column, fmt::format(fmt::runtime(tr("pipeline.sig.unknown_directive")), fmt::arg("word", word)));
             skip(false);
             LetDecl let;
             let.line = line;
+            let.region = word == "region";
             const int nl = line_, nc = column_;
             let.name = ident();
             if (const auto it = names.lets.find(let.name); it != names.lets.end())
@@ -177,7 +179,7 @@ private:
             expect('=');
             skip(false);
             if (done() || peek() == '\n') fail(line_, column_, tr("pipeline.sig.expected_value"));
-            let.value = peek() == '"' ? string_value() : bare_value();
+            let.value = peek() == '"' ? string_value() : let.region ? line_value() : bare_value();
             end_of_line();
             let.comments = take_comments();
             body.lets.push_back(std::move(let));
@@ -413,6 +415,15 @@ private:
         }
     }
 
+    std::string line_value() {
+        const std::size_t start = pos_;
+        while (!done() && peek() != '\n' && peek() != '#') advance();
+        auto value = text_.substr(start, pos_ - start);
+        while (!value.empty() && (value.back() == ' ' || value.back() == '\t' || value.back() == '\r')) value.remove_suffix(1);
+        if (value.empty()) fail(line_, column_, tr("pipeline.sig.expected_value"));
+        return std::string{value};
+    }
+
     std::string bare_value() {
         const std::size_t start = pos_;
         while (!done() && bare_char(peek())) advance();
@@ -481,6 +492,11 @@ bool bare_safe(const std::string& v) {
     return std::all_of(v.begin(), v.end(), [](char c) { return ident_char(c) || c == '.' || c == '-' || c == '+' || c == '$'; });
 }
 
+bool line_safe(const std::string& v) {
+    if (v.empty() || v.front() == ' ' || v.back() == ' ' || v.front() == '"') return false;
+    return std::none_of(v.begin(), v.end(), [](char c) { return c == '#' || c == '\n' || c == '\r' || c == '\t'; });
+}
+
 std::string quoted(const std::string& v) {
     std::string out = "\"";
     for (char c : v) {
@@ -488,6 +504,11 @@ std::string quoted(const std::string& v) {
         out += c;
     }
     return out + "\"";
+}
+
+std::string let_line(const LetDecl& l) {
+    const bool bare = l.region ? line_safe(l.value) : bare_safe(l.value);
+    return (l.region ? "region " : "let ") + l.name + " = " + (bare ? l.value : quoted(l.value));
 }
 
 std::string ref_text(const PortRef& r) { return r.port.empty() ? r.node : r.node + "." + r.port; }
@@ -684,7 +705,7 @@ std::string write_sig(const PipelineDoc& doc) {
         first = true;
         for (const auto& l : doc.lets) {
             above(l.comments);
-            out += "let " + l.name + " = " + (bare_safe(l.value) ? l.value : quoted(l.value)) + after(l.comments.after) + "\n";
+            out += let_line(l) + after(l.comments.after) + "\n";
         }
     }
     if (!doc.blocks.empty()) {
@@ -753,6 +774,22 @@ std::optional<std::string> nearest_name(std::string_view name, const std::vector
     return best;
 }
 
+core::Result<void> rename_variable(PipelineDoc& doc, std::string_view from, std::string_view to) {
+    const auto it = std::ranges::find(doc.lets, from, &LetDecl::name);
+    if (it == doc.lets.end())
+        return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.set.unknown_variable")), fmt::arg("name", from)))};
+    if (to.empty() || !ident_start(to.front()) || !std::ranges::all_of(to, ident_char))
+        return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.bad_name")), fmt::arg("name", to)))};
+    if (const auto other = std::ranges::find(doc.lets, to, &LetDecl::name); other != doc.lets.end() && other != it)
+        return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.duplicate")), fmt::arg("name", to), fmt::arg("line", other->line)))};
+    if (own_block(&doc, to)) return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.block_name")), fmt::arg("name", to)))};
+    it->name = std::string{to};
+    for (auto& l : doc.lets) l.value = rename_variable_in(l.value, from, to);
+    for (auto& n : doc.nodes)
+        for (auto& [key, value] : n.params) value = rename_variable_in(value, from, to);
+    return {};
+}
+
 core::Result<void> apply_set(PipelineDoc& doc, std::string_view assignment) {
     const auto bad = [&] { return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.set.bad")), fmt::arg("text", assignment)))}; };
     const auto eq = assignment.find('=');
@@ -764,6 +801,15 @@ core::Result<void> apply_set(PipelineDoc& doc, std::string_view assignment) {
         if (value.size() >= 2 && value.front() == '"' && value.back() == '"') value = value.substr(1, value.size() - 2);
         for (auto& l : doc.lets)
             if (l.name == target) {
+                if (l.region) {
+                    auto lets = doc.lets;
+                    std::ranges::find(lets, l.name, &LetDecl::name)->value = value;
+                    const auto scope = resolve_lets(lets);
+                    if (!scope) return std::unexpected{set_error(scope.error().message)};
+                    const auto text = substitute("$" + l.name, *scope, ParamSpec::Kind::region);
+                    if (!text) return std::unexpected{set_error("region " + l.name + ": " + text.error().message)};
+                    if (const auto region = parse_region(*text); !region) return std::unexpected{set_error("region " + l.name + ": " + region.error().message)};
+                }
                 l.value = std::move(value);
                 return {};
             }
