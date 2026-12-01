@@ -55,9 +55,10 @@ public:
     const std::string& notice() const { return notice_; }
     std::pair<int, int> view_offset() const { return {ox_, oy_}; }
 
-private:
     enum Panel { kGraph, kProbe, kInspector, kVars, kRun, kText, panel_count };
+    Panel focused_panel() const { return focus_; }
 
+private:
     ftxui::Element frame_panel(Panel p, ftxui::Element body, std::vector<Chip> chips, std::string title);
     ftxui::Element toolbar() const;
     ftxui::Element graph_panel(int width, int height);
@@ -74,7 +75,11 @@ private:
     std::vector<Hint> add_hints() const;
     int vars_height() const;
     bool on_vars_key(const ftxui::Event& e);
-    void ask_new_variable();
+    void ask_new_variable(std::string initial = {});
+    void ask_rename_variable();
+    void ask_region();
+    std::optional<std::pair<double, double>> probe_range() const;
+    std::optional<double> probe_time_at(int x, int y) const;
     void sweep_variable();
     std::vector<std::string> marked_nodes() const;
     std::string graph_title() const;
@@ -159,6 +164,8 @@ private:
     std::vector<ftxui::Box> param_boxes_;
     std::string param_follow_;
     PlotZoom probe_zoom_;
+    std::optional<std::pair<double, double>> probe_span_;
+    bool spanning_ = false;
     int graph_zoom_ = kGraphZoomDefault;
     std::string text_follow_;
     std::size_t add_follow_ = static_cast<std::size_t>(-1);

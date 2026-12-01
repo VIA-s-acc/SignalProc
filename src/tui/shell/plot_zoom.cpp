@@ -111,6 +111,16 @@ std::optional<Axis> PlotZoom::view(std::string_view id) const {
     return it->second.zoom.axis();
 }
 
+std::optional<double> PlotZoom::value_at(int x, int y, std::string_view prefix) const {
+    for (const auto& [id, e] : plots_) {
+        if (!id.starts_with(prefix) || !e.box.Contain(x, y)) continue;
+        const auto area = plot_area(e.box, e.spec);
+        const int columns = std::max(1, area.x_max - area.x_min + 1);
+        return value_at_column(e.zoom.axis(), std::clamp(x - area.x_min, 0, columns - 1), columns);
+    }
+    return std::nullopt;
+}
+
 ftxui::Box PlotZoom::box(std::string_view id) const {
     const auto it = plots_.find(id);
     return it == plots_.end() ? kNone : it->second.box;

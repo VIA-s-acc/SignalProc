@@ -22,7 +22,7 @@ struct Harness {
     bool send(ftxui::Event event);
     bool click(int x, int y, bool shift = false);
     bool wheel(int x, int y, bool up, bool shift = false);
-    bool drag(int x0, int y0, int x1, int y1, bool ctrl = false);
+    bool drag(int x0, int y0, int x1, int y1, bool ctrl = false, bool shift = false);
     bool right_click(int x, int y);
 };
 

@@ -168,6 +168,7 @@ add_executable(signals_tests
   tui/test_strip_rows.cpp
   tui/test_pipeline_migrate.cpp
   tui/test_pipeline_vars.cpp
+  tui/test_regions_ui.cpp
   tui/test_pipeline_blocks.cpp
   tui/test_user_blocks.cpp
   theory/test_latex.cpp

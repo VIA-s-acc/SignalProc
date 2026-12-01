@@ -95,6 +95,17 @@ public:
             return static_cast<int>(std::lround(std::clamp((1 - axis_fraction(spec_.y, v)) * (DH - 1), -2.0, DH + 1.0)));
         };
 
+        const auto columns_of = [&](double from, double to) -> std::optional<std::pair<int, int>> {
+            const double f0 = axis_fraction(spec_.x, std::min(from, to)), f1 = axis_fraction(spec_.x, std::max(from, to));
+            if (f1 < 0 || f0 > 1) return std::nullopt;
+            return std::pair{std::clamp(static_cast<int>(std::floor(std::max(f0, 0.0) * pw)), 0, pw - 1),
+                             std::clamp(static_cast<int>(std::ceil(std::min(f1, 1.0) * pw)) - 1, 0, pw - 1)};
+        };
+        const auto band_bg = to_color(blend(theme_.bg, theme_.warn, 0.18), depth_);
+        for (const auto& b : spec_.bands)
+            if (const auto cols = columns_of(b.from, b.to))
+                for (int cy = 0; cy < ph; ++cy)
+                    for (int cx = cols->first; cx <= std::max(cols->first, cols->second); ++cx) screen.CellAt(x0 + cx, box_.y_min + cy).background_color = band_bg;
         const double f0 = spec_.selection ? axis_fraction(spec_.x, std::min(spec_.selection->first, spec_.selection->second)) : 0.0;
         const double f1 = spec_.selection ? axis_fraction(spec_.x, std::max(spec_.selection->first, spec_.selection->second)) : 0.0;
         if (spec_.selection && f1 >= 0 && f0 <= 1) {
@@ -140,6 +151,15 @@ public:
                 cell.character = glyphs_ == GlyphMode::ascii ? "*" : utf8(0x2800 + m);
                 cell.foreground_color = to_color(r.color(cx, cy), depth_);
             }
+        for (const auto& b : spec_.bands) {
+            const auto cols = columns_of(b.from, b.to);
+            if (!cols || b.label.empty()) continue;
+            int next = pw;
+            for (const auto& other : spec_.bands)
+                if (const auto o = columns_of(other.from, other.to); o && o->first > cols->first) next = std::min(next, o->first);
+            const auto cps = split_codepoints(ellipsize(b.label, std::max(1, next - cols->first), glyphs_ == GlyphMode::ascii));
+            for (std::size_t k = 0; k < cps.size(); ++k) put(screen, x0 + cols->first + static_cast<int>(k), box_.y_min, cps[k], theme_.warn);
+        }
         cursor(screen, spec_.cursor_b, theme_.fg, x0, pw, ph);
         cursor(screen, spec_.cursor_a, theme_.accent, x0, pw, ph);
         cursor(screen, spec_.playhead, theme_.ok, x0, pw, ph);

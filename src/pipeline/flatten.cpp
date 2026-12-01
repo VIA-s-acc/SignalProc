@@ -181,6 +181,40 @@ std::vector<LetValue> let_values(std::span<const LetDecl> lets) {
     return out;
 }
 
+std::vector<NamedRegion> regions_of(const PipelineDoc& doc) {
+    std::vector<NamedRegion> out;
+    const auto scope = resolve_lets(doc.lets);
+    if (!scope) return out;
+    for (const auto& l : doc.lets) {
+        if (!l.region) continue;
+        const auto text = substitute("$" + l.name, *scope, Kind::region);
+        if (!text) continue;
+        if (auto region = parse_region(*text)) out.push_back({l.name, std::move(*region)});
+    }
+    return out;
+}
+
+std::string rename_variable_in(std::string_view text, std::string_view from, std::string_view to) {
+    std::string out;
+    for (std::size_t at = 0; at < text.size();) {
+        if (text[at] != '$') {
+            out += text[at++];
+            continue;
+        }
+        if (at + 1 < text.size() && text[at + 1] == '$') {
+            out += "$$";
+            at += 2;
+            continue;
+        }
+        auto end = at + 1;
+        while (end < text.size() && name_char(text[end])) ++end;
+        const auto name = text.substr(at + 1, end - at - 1);
+        out += "$" + std::string{name == from ? to : name};
+        at = end;
+    }
+    return out;
+}
+
 namespace {
 
 constexpr std::size_t kMaxBlockDepth = 16;

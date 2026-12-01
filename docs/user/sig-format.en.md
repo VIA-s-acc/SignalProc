@@ -97,7 +97,7 @@ probe d.a as "a"
 Where else variables show:
 
 - **Command line.** `--set name=value` (no dot) changes a variable, and `signals sweep … --vary name=values` sweeps it; every node that uses it changes together.
-- **«Pipeline».** The «Variables» panel (reach it with `Tab`): `↑↓` choose, `Enter` edits the value, `+` adds one (`name = value`), `Del` removes it, `S` sweeps it. The program does not remove a variable in use and names its nodes. Nodes that use the chosen variable are highlighted in the graph. The inspector shows such a parameter as `$lv → 2`; the `←→` arrows leave it alone and `Enter` edits the text.
+- **«Pipeline».** The «Variables» panel (reach it with `Tab`): `↑↓` choose, `Enter` edits the value, `+` adds one (`name = value`), `n` renames it (the `$` references in the graph follow the name), `Del` removes it, `S` sweeps it. The program does not remove a variable in use and names its nodes. Nodes that use the chosen variable are highlighted in the graph. The inspector shows such a parameter as `$lv → 2`; the `←→` arrows leave it alone and `Enter` edits the text.
 - **Python.** `signals python` writes the variables at the top of the script as Python variables (`lv = 3`), and the notebook in the «Graph parameters» cell; parameters given by a variable refer to it (`level=lv`). Change a value and the script skips the check against the program and computes with the new values.
 - **VS Code.** The extension highlights `let` and `$name`, offers the file's variables after `$` and shows the `let` line on hover.
 
@@ -127,6 +127,7 @@ x -> y.base
 Where regions show up as well:
 
 - **Command line.** `--set speech=1s..2s` changes a region like a variable; a wrong region is reported at once.
+- **Interface.** A selection on «Signal» (`Ctrl`+drag, or `v` from cursor A to B) and on the time view of a «Pipeline» probe (`Shift`+drag on the plot) becomes a region with the `g` key, the «Region to graph…» item of the right-click menu or a palette command `:`. The program asks for a name: a new name adds a region to the graph open in the «Pipeline» tab, and the name of an existing region replaces its intervals. Without a selection the visible part of the plot is taken, so a region can be set from the keyboard as well: zoom with `+ −`, pan with `< >` and press `g`. The graph's regions are drawn on the probe's time view as a strip with the name. In the «Variables» panel a region is a `region name = …` line: `Enter` edits the intervals, `n` renames it, `+` with the text `region name = 0.5s..1.2s` adds a new one.
 - **Python.** `signals python` writes a region at the top of the script as a string (`speech = "0.42s..1.10s, 1.60s..2.35s"`), and `take` and `splice` turn it into samples with the `region_spans` function. Change the string and the script computes with the new region.
 - **VS Code.** The extension highlights `region`, offers regions after `$` too and shows the `region` line on hover.
 

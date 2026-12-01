@@ -47,6 +47,7 @@ public:
     std::vector<JumpTarget> jump_targets() const override;
     std::optional<std::string> explain_at(int x, int y) const override;
     std::optional<double> playhead() const;
+    std::vector<Command> commands() override;
 
 private:
     enum class DragMode { pan, select };
@@ -77,6 +78,7 @@ private:
     bool loading() const;
     bool playing() const;
     void toggle_playback();
+    void ask_region();
     static Panel panel_of(const std::string& key);
     static std::string key_of(Panel p);
 

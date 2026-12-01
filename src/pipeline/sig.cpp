@@ -774,6 +774,21 @@ std::optional<std::string> nearest_name(std::string_view name, const std::vector
     return best;
 }
 
+core::Result<void> rename_variable(PipelineDoc& doc, std::string_view from, std::string_view to) {
+    const auto it = std::ranges::find(doc.lets, from, &LetDecl::name);
+    if (it == doc.lets.end())
+        return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.set.unknown_variable")), fmt::arg("name", from)))};
+    if (to.empty() || !ident_start(to.front()) || !std::ranges::all_of(to, ident_char))
+        return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.bad_name")), fmt::arg("name", to)))};
+    if (const auto other = std::ranges::find(doc.lets, to, &LetDecl::name); other != doc.lets.end() && other != it)
+        return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.duplicate")), fmt::arg("name", to), fmt::arg("line", other->line)))};
+    it->name = std::string{to};
+    for (auto& l : doc.lets) l.value = rename_variable_in(l.value, from, to);
+    for (auto& n : doc.nodes)
+        for (auto& [key, value] : n.params) value = rename_variable_in(value, from, to);
+    return {};
+}
+
 core::Result<void> apply_set(PipelineDoc& doc, std::string_view assignment) {
     const auto bad = [&] { return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.set.bad")), fmt::arg("text", assignment)))}; };
     const auto eq = assignment.find('=');

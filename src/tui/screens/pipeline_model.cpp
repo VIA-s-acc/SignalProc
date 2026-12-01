@@ -415,6 +415,28 @@ core::Result<void> PipelineModel::add_variable(std::string_view name, std::strin
     return commit(std::move(next));
 }
 
+core::Result<bool> PipelineModel::put_region(std::string_view name, std::string_view value) {
+    const auto valid = !name.empty() && (std::isalpha(static_cast<unsigned char>(name.front())) || name.front() == '_') &&
+                       std::all_of(name.begin(), name.end(), [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; });
+    if (!valid) return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.vars.bad_name")), fmt::arg("name", name)));
+    auto next = doc_;
+    next.version = pipeline::kSigVersion;
+    const auto it = std::ranges::find(next.lets, name, &pipeline::LetDecl::name);
+    if (it != next.lets.end() && !it->region)
+        return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("tui.pipeline.region.taken")), fmt::arg("name", name)));
+    const bool added = it == next.lets.end();
+    if (added) next.lets.push_back({std::string{name}, std::string{value}, 0, {}, true});
+    if (auto ok = pipeline::apply_set(next, std::string{name} + "=" + std::string{value}); !ok) return std::unexpected{ok.error()};
+    if (auto ok = commit(std::move(next)); !ok) return std::unexpected{ok.error()};
+    return added;
+}
+
+core::Result<void> PipelineModel::rename_variable(std::string_view from, std::string_view to) {
+    auto next = doc_;
+    if (auto ok = pipeline::rename_variable(next, from, to); !ok) return ok;
+    return commit(std::move(next));
+}
+
 core::Result<void> PipelineModel::remove_variable(std::string_view name) {
     if (const auto users = uses_of(name); !users.empty()) {
         std::string list;

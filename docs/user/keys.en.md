@@ -42,6 +42,7 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `click` | cursor A/B |
 | `drag` | pan |
 | `Ctrl+drag` | select |
+| `g` | selection as a graph region |
 
 ## 2 Spectrum ▸ Spectrogram
 
@@ -265,6 +266,8 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `u` | unfold a call |
 | `i` | enter a block |
 | `Esc` | leave the block |
+| `Shift+drag on a probe` | select a span |
+| `g` | region to graph |
 
 ### Variables panel
 
@@ -276,6 +279,7 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `Enter` | edit the value |
 | `+` | add a variable |
 | `Del` | remove the variable |
+| `n` | rename |
 | `S` | parameter sweep |
 | `Ctrl+Z/Y` | undo and redo |
 | `Esc` | close |

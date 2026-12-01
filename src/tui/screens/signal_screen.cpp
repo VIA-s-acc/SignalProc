@@ -17,6 +17,7 @@
 #include "io/npy_audio.hpp"
 #include "tui/shell/plot_export.hpp"
 #include "tui/screens/publish_util.hpp"
+#include "tui/screens/region_ui.hpp"
 #include "tui/shell/panel.hpp"
 #include "tui/widgets/format.hpp"
 #include "tui/widgets/plot.hpp"
@@ -91,7 +92,26 @@ std::vector<Hint> SignalScreen::hints() const {
             {tr("tui.signal.key.wheel"), tr("tui.signal.hint.wheel")},
             {tr("tui.signal.key.click"), tr("tui.signal.hint.click")},
             {tr("tui.signal.key.drag"), tr("tui.signal.hint.drag")},
-            {tr("tui.signal.key.ctrl_drag"), tr("tui.signal.hint.select")}};
+            {tr("tui.signal.key.ctrl_drag"), tr("tui.signal.hint.select")},
+            {"g", tr("tui.signal.hint.region")}};
+}
+
+std::vector<Command> SignalScreen::commands() { return {{"signal.region", tr("tui.signal.cmd.region"), [this] { ask_region(); }}}; }
+
+void SignalScreen::ask_region() {
+    if (!model_->data()) return;
+    if (!ui_.put_region || !ui_.ask_text) return;
+    const auto range = model_->selection().value_or(std::pair{model_->view_begin(), model_->view_end()});
+    const auto text = region_text(range.first, range.second);
+    ui_.ask_text(region_prompt(ui_.region_names ? ui_.region_names() : std::vector<std::string>{}, text), "", [this, text](std::string name) {
+        const auto from = name.find_first_not_of(" \t");
+        if (from == std::string::npos) return;
+        name = name.substr(from, name.find_last_not_of(" \t") - from + 1);
+        const auto r = ui_.put_region(name, text);
+        const auto line = r ? *r : r.error().message;
+        if (ui_.notice) ui_.notice(line);
+        model_->add_log(line, r ? LogLine::info : LogLine::warn);
+    });
 }
 
 std::optional<TheoryLink> SignalScreen::theory_link() const { return TheoryLink{TheoryLink::Kind::card, "wav_in"}; }
@@ -685,6 +705,7 @@ bool SignalScreen::OnEvent(ftxui::Event e) {
         if (ui_.ask_open) ui_.ask_open();
         return true;
     }
+    if (e == Event::Character('g')) return ask_region(), true;
     if (e == Event::Character('z')) {
         layout_.toggle_maximize(key_of(focus_));
         return true;
@@ -808,6 +829,7 @@ std::vector<MenuItem> SignalScreen::context_menu(int x, int y) {
              if (ui_.jobs) model_->compute_selection(*ui_.jobs);
          }, both},
         {tr("tui.menu.clear_selection"), "", [this] { model_->clear_selection(); }, model_->selection().has_value()},
+        {tr("tui.menu.region"), "g", [this] { ask_region(); }, static_cast<bool>(ui_.put_region)},
         {tr("tui.menu.whole_signal"), "", [this] {
              model_->zoom(1e-12, 0);
              model_->zoom_amplitude(1e-12);

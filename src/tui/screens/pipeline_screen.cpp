@@ -28,6 +28,7 @@
 #include "python/form.hpp"
 #include "python/script.hpp"
 #include "theory/pipeline_cards.hpp"
+#include "tui/screens/region_ui.hpp"
 #include "tui/shell/palette.hpp"
 #include "tui/widgets/format.hpp"
 #include "tui/widgets/list_window.hpp"
@@ -178,6 +179,9 @@ std::vector<Command> PipelineScreen::commands() {
     out.push_back({"pipeline.python", tr("tui.pipeline.cmd.python"), [this] { export_python(); }});
     out.push_back({"pipeline.migration_notes", tr("tui.pipeline.cmd.migration_notes"), [this] { show_migration_notes(); }});
     out.push_back({"pipeline.add_variable", tr("tui.pipeline.cmd.add_variable"), [this] { ask_new_variable(); }});
+    out.push_back({"pipeline.add_region", tr("tui.pipeline.cmd.add_region"), [this] { ask_new_variable("region "); }});
+    out.push_back({"pipeline.rename_variable", tr("tui.pipeline.cmd.rename_variable"), [this] { ask_rename_variable(); }});
+    out.push_back({"pipeline.region", tr("tui.pipeline.cmd.region"), [this] { ask_region(); }});
     out.push_back({"pipeline.collapse", tr("tui.pipeline.cmd.collapse"), [this] { ask_collapse(); }});
     out.push_back({"pipeline.expand", tr("tui.pipeline.cmd.expand"), [this] { expand_selected(); }});
     out.push_back({"pipeline.enter", tr("tui.pipeline.cmd.enter"), [this] { enter_selected(); }});
@@ -196,6 +200,7 @@ std::vector<Hint> PipelineScreen::add_hints() const {
 std::vector<Hint> PipelineScreen::vars_hints() const {
     return {{"Tab", tr("tui.explain.hint.tab")},      {"z", tr("tui.signal.hint.zoom")},        {"↑↓", tr("tui.pipeline.hint.pick")},
             {"Enter", tr("tui.pipeline.hint.var_edit")}, {"+", tr("tui.pipeline.hint.var_add")},    {"Del", tr("tui.pipeline.hint.var_remove")},
+            {"n", tr("tui.pipeline.hint.var_rename")},
             {"S", tr("tui.pipeline.hint.sweep")},       {"Ctrl+Z/Y", tr("tui.pipeline.hint.undo")}, {"Esc", tr("tui.pipeline.hint.close")}};
 }
 
@@ -217,7 +222,8 @@ std::vector<Hint> PipelineScreen::hints() const {
             {"+ − 0", tr("tui.pipeline.hint.zoom")},       {"O", tr("tui.pipeline.hint.examples")},  {"PgUp/PgDn", tr("tui.hint.page")},
             {"v", tr("tui.pipeline.hint.view")},          {"n", tr("tui.pipeline.hint.name")},     {"k", tr("tui.pipeline.hint.channels")},     {"S", tr("tui.pipeline.hint.sweep")},     {"D", tr("tui.pipeline.hint.duplicate")},  {"y", tr("tui.pipeline.hint.copy_probe")},  {"x", tr("tui.pipeline.hint.save_probe")},  {"P", tr("tui.pipeline.hint.python")},  {"w", tr("tui.pipeline.hint.compare")},  {"+ − E", tr("tui.pipeline.hint.digits")},     {"L", tr("tui.pipeline.hint.layout")},   {tr("tui.pipeline.key.drag"), tr("tui.pipeline.hint.connect")},
             {"c/C", tr("tui.pipeline.hint.connect_keys")}, {"m", tr("tui.pipeline.hint.mark")}, {"b", tr("tui.pipeline.hint.collapse")},
-            {"u", tr("tui.pipeline.hint.expand")},         {"i", tr("tui.pipeline.hint.enter")},       {"Esc", tr("tui.pipeline.hint.leave")}};
+            {"u", tr("tui.pipeline.hint.expand")},         {"i", tr("tui.pipeline.hint.enter")},       {"Esc", tr("tui.pipeline.hint.leave")},
+            {tr("tui.pipeline.key.span_drag"), tr("tui.pipeline.hint.select_span")}, {"g", tr("tui.pipeline.hint.region")}};
 }
 
 const pipeline::GraphNode* PipelineScreen::selected_node() const {
@@ -792,8 +798,10 @@ ftxui::Element PipelineScreen::vars_panel(int width, int height) {
     var_boxes_.assign(lets.size(), kNoBox);
     for (std::size_t k = 0; k < lets.size(); ++k) {
         auto shown = lets[k].name + " = " + lets[k].value;
-        if (const auto result = let_result(values[k])) shown += (ascii ? " -> " : " → ") + *result;
-        auto row = hbox({text(ellipsize(shown, std::max(4, width), ascii)) | fg(th.fg, ui_), filler()}) | reflect(var_boxes_[k]);
+        if (const auto result = let_result(values[k]); result && !lets[k].region) shown += (ascii ? " -> " : " → ") + *result;
+        const std::string keyword = lets[k].region ? "region " : "";
+        auto row = hbox({text(keyword) | fg(th.dim, ui_), text(ellipsize(shown, std::max(4, width - static_cast<int>(keyword.size())), ascii)) | fg(th.fg, ui_), filler()}) |
+                   reflect(var_boxes_[k]);
         if (focus_ == kVars && k == var_) row = row | bg(tint(th.bg, th.accent, 0.3), ui_);
         list.push_back(std::move(row));
     }
@@ -807,19 +815,69 @@ ftxui::Element PipelineScreen::vars_panel(int width, int height) {
     return frame_panel(kVars, vbox(std::move(rows)), {}, title);
 }
 
-void PipelineScreen::ask_new_variable() {
+namespace {
+
+std::string trimmed(std::string_view part) {
+    const auto from = part.find_first_not_of(" \t");
+    return from == std::string_view::npos ? std::string{} : std::string{part.substr(from, part.find_last_not_of(" \t") - from + 1)};
+}
+
+}  // namespace
+
+void PipelineScreen::ask_new_variable(std::string initial) {
     if (!ui_.ask_text) return;
-    ui_.ask_text(tr("tui.pipeline.vars.add_prompt"), "", [this](std::string line) {
-        const auto eq = line.find('=');
+    ui_.ask_text(tr("tui.pipeline.vars.add_prompt"), std::move(initial), [this](std::string line) {
+        auto rest = trimmed(line);
+        const bool region = rest.starts_with("region ") || rest.starts_with("region\t");
+        if (region) rest = trimmed(std::string_view{rest}.substr(6));
+        const auto eq = rest.find('=');
         if (eq == std::string::npos) return void(notice_ = tr("tui.pipeline.vars.bad_add"));
-        const auto trimmed = [](std::string_view part) {
-            const auto from = part.find_first_not_of(" \t");
-            return from == std::string_view::npos ? std::string{} : std::string{part.substr(from, part.find_last_not_of(" \t") - from + 1)};
-        };
-        const auto name = trimmed(std::string_view{line}.substr(0, eq));
-        auto value = trimmed(std::string_view{line}.substr(eq + 1));
+        const auto name = trimmed(std::string_view{rest}.substr(0, eq));
+        auto value = trimmed(std::string_view{rest}.substr(eq + 1));
         if (value.size() >= 2 && value.front() == '"' && value.back() == '"') value = value.substr(1, value.size() - 2);
-        report(model_->add_variable(name, value));
+        if (!region) return report(model_->add_variable(name, value));
+        if (std::ranges::any_of(model_->doc().lets, [&](const pipeline::LetDecl& l) { return l.name == name; }))
+            return void(notice_ = fmt::format(fmt::runtime(tr("tui.pipeline.vars.exists")), fmt::arg("name", name)));
+        const auto added = model_->put_region(name, value);
+        notice_ = added ? std::string{} : added.error().message;
+    });
+}
+
+void PipelineScreen::ask_rename_variable() {
+    const auto& lets = model_->doc().lets;
+    if (lets.empty() || !ui_.ask_text) return;
+    const auto name = lets[std::min(var_, lets.size() - 1)].name;
+    ui_.ask_text(fmt::format(fmt::runtime(tr("tui.pipeline.vars.rename_prompt")), fmt::arg("name", name)), name,
+                 [this, name](std::string next) { report(model_->rename_variable(name, trimmed(next))); });
+}
+
+std::optional<double> PipelineScreen::probe_time_at(int x, int y) const {
+    if (probe_view_ != ProbeView::time || !probe_.samples) return std::nullopt;
+    return probe_zoom_.value_at(x, y, "probe_time");
+}
+
+std::optional<std::pair<double, double>> PipelineScreen::probe_range() const {
+    if (probe_span_ && probe_span_->first != probe_span_->second) return std::pair{std::min(probe_span_->first, probe_span_->second), std::max(probe_span_->first, probe_span_->second)};
+    if (const auto view = probe_zoom_.view("probe_time")) return std::pair{view->lo, view->hi};
+    return std::nullopt;
+}
+
+void PipelineScreen::ask_region() {
+    const auto range = probe_view_ == ProbeView::time && probe_.samples ? probe_range() : std::nullopt;
+    if (!range) return void(notice_ = tr("tui.pipeline.region.need_time"));
+    if (!ui_.ask_text) return;
+    const auto text = region_text(range->first, range->second);
+    std::vector<std::string> names;
+    for (const auto& l : model_->doc().lets)
+        if (l.region) names.push_back(l.name);
+    ui_.ask_text(region_prompt(names, text), "", [this, text](std::string line) {
+        const auto name = trimmed(line);
+        if (name.empty()) return;
+        const auto r = model_->put_region(name, text);
+        if (!r) return void(notice_ = r.error().message);
+        notice_ = fmt::format(fmt::runtime(tr(*r ? "tui.region.added" : "tui.region.updated")), fmt::arg("name", name), fmt::arg("region", text),
+                              fmt::arg("graph", model_->doc().name));
+        probe_span_.reset();
     });
 }
 
@@ -842,6 +900,7 @@ bool PipelineScreen::on_vars_key(const ftxui::Event& e) {
     var_ = std::min(var_, lets.size() - 1);
     if (e == Event::ArrowDown) return var_ = std::min(var_ + 1, lets.size() - 1), true;
     if (e == Event::ArrowUp) return var_ = var_ > 0 ? var_ - 1 : 0, true;
+    if (e == Event::Character('n')) return ask_rename_variable(), true;
     if (e == Event::Return) {
         const auto name = lets[var_].name;
         if (ui_.ask_text)
@@ -1539,11 +1598,16 @@ ftxui::Element PipelineScreen::probe_time(int width, int rows) {
     const auto* exact = probe_.frames <= kStemFrames ? probe_signal(run, probe_.name) : nullptr;
     const auto* exact_other = compare_ && other_.frames <= kStemFrames ? probe_signal(run, *compare_) : nullptr;
     const bool overlay = compare_ && !other_.pyramids.empty();
+    std::vector<Band> bands;
+    for (const auto& r : pipeline::regions_of(model_->doc()))
+        for (const auto& iv : r.intervals) bands.push_back({iv.seconds ? iv.from : iv.from / rate, iv.seconds ? iv.to : iv.to / rate, r.name});
     const auto make = [&](std::size_t from, std::size_t to, double m) {
         PlotSpec spec;
         spec.x = master.axis();
         spec.y = {-m, m};
         spec.playhead = playhead();
+        spec.bands = bands;
+        spec.selection = probe_span_;
         if (exact) {
             std::vector<double> times(exact->frames());
             for (std::size_t n = 0; n < times.size(); ++n) times[n] = static_cast<double>(n) / rate;
@@ -1900,6 +1964,12 @@ std::optional<std::string> PipelineScreen::explain_at(int x, int y) const {
 }
 
 std::vector<MenuItem> PipelineScreen::context_menu(int x, int y) {
+    if (probe_time_at(x, y)) {
+        std::vector<MenuItem> items{{tr("tui.menu.region"), "g", [this] { ask_region(); }}};
+        if (probe_span_) items.push_back({tr("tui.menu.clear_selection"), "Esc", [this] { probe_span_.reset(); }});
+        for (auto& item : probe_zoom_.menu(x, y, ui_)) items.push_back(std::move(item));
+        return items;
+    }
     if (auto items = probe_zoom_.menu(x, y, ui_); !items.empty()) return items;
     if (valid(graph_box_) && graph_box_.Contain(x, y) && graph_zoom_ != kGraphZoomDefault)
         return {{tr("tui.menu.reset_zoom"), "0", [this] { set_graph_zoom(kGraphZoomDefault, std::nullopt); }}};
@@ -2002,6 +2072,18 @@ bool PipelineScreen::on_mouse(const ftxui::Mouse& m) {
     if (wheel_scroll(m, panel_boxes_[kText], text_scroll_) || wheel_scroll(m, panel_boxes_[kRun], run_scroll_) || wheel_scroll(m, panel_boxes_[kInspector], inspector_scroll_) ||
         wheel_scroll(m, panel_boxes_[kVars], vars_scroll_))
         return true;
+    if (spanning_) {
+        if (const auto t = probe_time_at(m.x, m.y)) probe_span_->second = *t;
+        if (m.motion == Mouse::Released || m.button != Mouse::Left) spanning_ = false;
+        return true;
+    }
+    if (m.button == Mouse::Left && m.motion == Mouse::Pressed && m.shift)
+        if (const auto t = probe_time_at(m.x, m.y)) {
+            probe_span_ = std::pair{*t, *t};
+            spanning_ = true;
+            focus_ = kProbe;
+            return true;
+        }
     if (probe_zoom_.on_mouse(m)) return sync_stacked(), true;
     if (m.button == Mouse::Left && m.motion == Mouse::Pressed) {
         for (std::size_t i = 0; i < probe_chip_boxes_.size(); ++i)
@@ -2116,6 +2198,8 @@ bool PipelineScreen::OnEvent(ftxui::Event e) {
         if (ui_.jobs) model_->run(*ui_.jobs);
         return true;
     }
+    if (e == Event::Character('g')) return ask_region(), true;
+    if (e == Event::Escape && focus_ == kProbe && probe_span_ && !model_->run_view().running) return probe_span_.reset(), true;
     if (e == Event::Escape && (model_->run_view().running || model_->sweep_view().running)) {
         if (ui_.jobs) model_->cancel(*ui_.jobs);
         return true;
