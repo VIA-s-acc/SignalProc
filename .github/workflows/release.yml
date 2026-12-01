@@ -222,16 +222,14 @@ jobs:
             echo "$TAG is a pre-release; the formula stays on the last stable release"
             exit 0
           fi
-          gh release download "$TAG" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/VIA-s-acc/homebrew-signals.git" "$RUNNER_TEMP/tap"
-          mkdir -p "$RUNNER_TEMP/tap/Formula"
-          sh packaging/homebrew/render-formula.sh "$TAG" "$RUNNER_TEMP/SHA256SUMS" > "$RUNNER_TEMP/tap/Formula/signals.rb"
+          sh packaging/homebrew/render-tap.sh "$RUNNER_TEMP/tap"
           cd "$RUNNER_TEMP/tap"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/signals.rb
+          git add -A Formula README.md
           if git diff --cached --quiet; then
-            echo "the formula is already at $TAG"
+            echo "the tap is already at $TAG"
             exit 0
           fi
           git commit -m "signals ${TAG#v}"

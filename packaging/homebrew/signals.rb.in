@@ -1,4 +1,4 @@
-class Signals < Formula
+class @CLASS@ < Formula
   desc "Filter banks, wavelets and Toeplitz matrices with a terminal interface"
   homepage "https://github.com/VIA-s-acc/SignalProc"
   version "@VERSION@"
@@ -14,6 +14,7 @@ class Signals < Formula
       sha256 "@SHA_LINUX@"
     end
   end
+@CONFLICTS@
 
   def install
     bin.install "signals"

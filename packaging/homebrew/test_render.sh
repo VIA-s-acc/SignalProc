@@ -1,6 +1,6 @@
 #!/bin/sh
 # Usage: test_render.sh
-# Renders the formula for an old-style (0.8.0) and a new-style release and checks the result.
+# Renders the formula for an old-style (0.8.0) and a new-style release, a versioned formula and a whole tap, and checks the result.
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
@@ -57,6 +57,47 @@ if sh "$here/render-formula.sh" v1.0.0 "$tmp/nolinux.sums" > /dev/null 2>&1; the
     fail no-linux "render succeeded without a linux archive"
 else
     pass no-linux
+fi
+
+if ! sh "$here/render-formula.sh" --versioned v9.9.9 "$tmp/new.sums" > "$tmp/versioned.rb"; then
+    fail versioned "render failed"
+elif ! has versioned "class SignalsAT99 < Formula" || ! has versioned 'version "9.9.9"'; then
+    fail versioned "no versioned class name or version"
+elif ! has versioned 'conflicts_with "signals"'; then
+    fail versioned "a versioned formula must conflict with signals"
+elif has new "conflicts_with"; then
+    fail versioned "the main formula must not conflict with anything"
+elif ! ruby_ok versioned; then
+    fail versioned "ruby -c rejects the formula"
+else
+    pass versioned
+fi
+
+mkdir -p "$tmp/sums" "$tmp/tap/Formula"
+for v in 0.8.0:arm64 0.9.0:universal 0.9.1:universal 0.10.0:universal 1.0.0-rc1:universal; do
+    t=v${v%%:*}
+    printf '%s  signals-%s-macos-%s.tar.gz\n%s  signals-%s-linux-x86_64.tar.gz\n' "$a" "$t" "${v##*:}" "$b" "$t" > "$tmp/sums/$t.sums"
+done
+: > "$tmp/tap/Formula/signals@0.7.rb"
+in_tap() { grep -qF -- "$2" "$tmp/tap/$1"; }
+if ! sh "$here/render-tap.sh" "$tmp/tap" "$tmp/sums" > /dev/null; then
+    fail tap "render failed"
+elif [ "$(ls "$tmp/tap/Formula" | tr '\n' ' ')" != "signals.rb signals@0.10.rb signals@0.8.rb signals@0.9.rb " ]; then
+    fail tap "unexpected formulas: $(ls "$tmp/tap/Formula" | tr '\n' ' ')"
+elif ! in_tap Formula/signals.rb 'version "0.10.0"' || ! in_tap Formula/signals.rb "class Signals < Formula"; then
+    fail tap "signals.rb is not the newest stable release"
+elif ! in_tap Formula/signals@0.9.rb 'version "0.9.1"' || ! in_tap Formula/signals@0.10.rb "class SignalsAT010 < Formula"; then
+    fail tap "a versioned formula is not the newest patch of its line or has a wrong class"
+elif ! in_tap Formula/signals@0.8.rb "depends_on arch: :arm64"; then
+    fail tap "the 0.8 formula lost its arm64-only macOS build"
+elif ! in_tap README.md 'signals@0.10' || in_tap README.md '1.0.0-rc1' || in_tap README.md '| 0.9.0 |'; then
+    fail tap "README does not list the newest patch of every line, or lists a pre-release"
+elif [ "$(grep -n 'signals@0.10`' "$tmp/tap/README.md" | cut -d: -f1 | tail -1)" -gt "$(grep -n 'signals@0.8`' "$tmp/tap/README.md" | cut -d: -f1)" ]; then
+    fail tap "README does not list the newest line first"
+else
+    ok=yes
+    for f in "$tmp"/tap/Formula/*.rb; do command -v ruby > /dev/null 2>&1 && ! ruby -c "$f" > /dev/null && ok=no; done
+    if [ "$ok" = yes ]; then pass tap; else fail tap "ruby -c rejects a formula"; fi
 fi
 
 [ "$failures" -eq 0 ]

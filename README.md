@@ -28,6 +28,14 @@ Homebrew, on macOS and Linux:
 brew install VIA-s-acc/signals/signals
 ```
 
+Every version also has its own Homebrew formula, `signals@MAJOR.MINOR`: it stays on that version and only takes its fixes. For example, 0.9:
+
+```bash
+brew install VIA-s-acc/signals/signals@0.9
+```
+
+It installs the same `signals` command, so remove the other one first (`brew uninstall signals`). The versions are listed in the [tap README](https://github.com/VIA-s-acc/homebrew-signals). To keep the version you already have from upgrading, `brew pin signals` works too.
+
 The script takes the build of the latest release, checks its checksum and installs into your home folder, without `sudo`: `~/.local/bin/signals` on macOS and Linux, `%LOCALAPPDATA%\Programs\signals` on Windows. It also installs the man page and completions for bash and fish, and prints the line to add to `~/.zshrc` for zsh. Running it again updates the program. To pick a version or a folder: `… | sh -s -- --version v0.9.0 --dir ~/bin`; on Windows, the variables `SIGNALS_VERSION` and `SIGNALS_INSTALL_DIR`.
 
 ### By hand
