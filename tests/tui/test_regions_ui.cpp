@@ -20,6 +20,7 @@
 #include "tui/harness.hpp"
 #include "tui/screens/pipeline_model.hpp"
 #include "tui/screens/pipeline_screen.hpp"
+#include "tui/screens/region_ui.hpp"
 #include "tui/screens/signal_model.hpp"
 #include "tui/screens/signal_screen.hpp"
 #include "tui/ui_fixture.hpp"
@@ -163,14 +164,14 @@ TEST_CASE("region strips with their names are drawn on the probe time view", "[t
     CHECK(named);
 }
 
-TEST_CASE("shift-drag on the probe selects a span and g puts it into the graph", "[tui-regions]") {
+TEST_CASE("ctrl-drag on the probe selects a span and g puts it into the graph", "[tui-regions]") {
     Fixture f;
     f.focus(PipelineScreen::kProbe);
     const auto box = f.screen->area("probe_time_plot");
     REQUIRE(box.x_max - box.x_min > 20);
     const int y = (box.y_min + box.y_max) / 2;
     const int x0 = box.x_min + (box.x_max - box.x_min) / 2, x1 = box.x_max - 2;
-    f.h.drag(x0, y, x1, y, false, true);
+    f.h.drag(x0, y, x1, y, true);
     f.h.frame();
     f.answer = "tail";
     f.h.send(ftxui::Event::Character('g'));
@@ -239,4 +240,78 @@ TEST_CASE("the region parts fit 80x24", "[tui-regions]") {
     bool named = false;
     for (int y = box.y_min; y <= box.y_max && !named; ++y) named = row_in(frame, y, box.x_min, box.x_max).find("speech") != std::string::npos;
     CHECK(named);
+}
+
+TEST_CASE("review 8: names of own blocks are refused for variables and regions", "[tui-regions]") {
+    Fixture f;
+    REQUIRE(f.model->load_text("blocks", std::string{kGraph} + "block clean(part=0s..1s) {\n    in x\n    out y\n    node t = take(region=$part)\n    x -> t -> y\n}\n"));
+    CHECK_FALSE(f.model->put_region("clean", "0s..1s"));
+    CHECK_FALSE(f.model->rename_variable("lv", "clean"));
+    CHECK_FALSE(f.model->add_variable("clean", "1"));
+}
+
+TEST_CASE("review 8: a region from a selection keeps millisecond bounds on a long recording", "[tui-regions]") {
+    CHECK(region_text(1234.561, 1234.564) == "1234.561s..1234.564s");
+    CHECK(region_text(0.5, 1.25) == "0.5s..1.25s");
+}
+
+TEST_CASE("review 8: Esc during a drag ends the selection", "[tui-regions]") {
+    Fixture f;
+    f.focus(PipelineScreen::kProbe);
+    f.h.send(ftxui::Event::Character('+'));
+    f.h.frame();
+    const auto box = f.screen->area("probe_time_plot");
+    const int y = (box.y_min + box.y_max) / 2;
+    const int x0 = box.x_min + (box.x_max - box.x_min) / 2;
+    ftxui::Mouse press;
+    press.button = ftxui::Mouse::Left;
+    press.motion = ftxui::Mouse::Pressed;
+    press.control = true;
+    press.x = x0;
+    press.y = y;
+    f.h.send(ftxui::Event::Mouse("", press));
+    f.h.send(ftxui::Event::Escape);
+    f.h.frame();
+    const auto before = f.screen->plot_view("probe_time");
+    REQUIRE(before);
+    f.h.drag(x0, y, x0 - 10, y);
+    f.h.frame();
+    const auto after = f.screen->plot_view("probe_time");
+    REQUIRE(after);
+    CHECK(after->lo > before->lo);
+}
+
+TEST_CASE("review 8: a span belongs to its probe", "[tui-regions]") {
+    Fixture f;
+    REQUIRE(f.model->load_text("two", std::string{kGraph} + "probe a as \"a\"\n"));
+    f.model->run(f.jobs);
+    f.h.frame();
+    f.focus(PipelineScreen::kProbe);
+    const auto box = f.screen->area("probe_time_plot");
+    const int y = (box.y_min + box.y_max) / 2;
+    f.h.drag(box.x_min + (box.x_max - box.x_min) / 2, y, box.x_max - 2, y, true);
+    f.h.send(ftxui::Event::ArrowDown);
+    f.h.frame();
+    f.answer = "other";
+    f.h.send(ftxui::Event::Character('g'));
+    REQUIRE(f.let("other"));
+    CHECK(f.let("other")->value.starts_with("0s.."));
+}
+
+TEST_CASE("review 8: plus still adds a plain variable named region and S refuses a region", "[tui-regions]") {
+    Fixture f;
+    f.focus(PipelineScreen::kVars);
+    f.answer = "region = 5";
+    f.h.send(ftxui::Event::Character('+'));
+    REQUIRE(f.let("region"));
+    CHECK_FALSE(f.let("region")->region);
+    f.h.send(ftxui::Event::ArrowUp);
+    f.h.send(ftxui::Event::ArrowUp);
+    f.h.send(ftxui::Event::ArrowDown);
+    f.h.frame();
+    f.answer = "";
+    f.prompt.clear();
+    f.h.send(ftxui::Event::Character('S'));
+    CHECK(f.prompt.empty());
+    CHECK_THAT(f.screen->notice(), ContainsSubstring("speech"));
 }

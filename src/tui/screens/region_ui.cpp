@@ -10,7 +10,7 @@
 namespace signals::tui {
 
 std::string region_text(double t0, double t1) {
-    const auto bound = [](double t) { return fmt::format("{:.6g}s", std::max(0.0, t)); };
+    const auto bound = [](double t) { return fmt::format("{:.10g}s", std::max(0.0, t)); };
     return bound(std::min(t0, t1)) + ".." + bound(std::max(t0, t1));
 }
 

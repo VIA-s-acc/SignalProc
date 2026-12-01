@@ -79,6 +79,7 @@ private:
     void ask_rename_variable();
     void ask_region();
     std::optional<std::pair<double, double>> probe_range() const;
+    void clear_span();
     std::optional<double> probe_time_at(int x, int y) const;
     void sweep_variable();
     std::vector<std::string> marked_nodes() const;
@@ -166,6 +167,7 @@ private:
     PlotZoom probe_zoom_;
     std::optional<std::pair<double, double>> probe_span_;
     bool spanning_ = false;
+    std::string span_probe_;
     int graph_zoom_ = kGraphZoomDefault;
     std::string text_follow_;
     std::size_t add_follow_ = static_cast<std::size_t>(-1);

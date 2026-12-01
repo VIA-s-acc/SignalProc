@@ -138,7 +138,7 @@ std::expected<Scope, SigError> resolve_lets(std::span<const LetDecl> lets) {
     for (const auto& l : lets) scope.values.emplace(l.name, l.value);
     Expander expander{scope};
     for (const auto& l : lets)
-        if (auto r = expander.resolve(l.name, Kind::real); !r) return std::unexpected{SigError{l.line, 0, "let " + l.name + ": " + r.error().message}};
+        if (auto r = expander.resolve(l.name, Kind::real); !r) return std::unexpected{SigError{l.line, 0, (l.region ? "region " : "let ") + l.name + ": " + r.error().message}};
     return scope;
 }
 

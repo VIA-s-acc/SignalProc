@@ -266,7 +266,7 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `u` | unfold a call |
 | `i` | enter a block |
 | `Esc` | leave the block |
-| `Shift+drag on a probe` | select a span |
+| `Ctrl+drag on a probe` | select a span |
 | `g` | region to graph |
 
 ### Variables panel

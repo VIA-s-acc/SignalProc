@@ -290,3 +290,33 @@ TEST_CASE("signals run prints a block note after the node table", "[regions][cli
     REQUIRE(jcode == 0);
     CHECK_THAT(json, ContainsSubstring("5s..6s"));
 }
+
+TEST_CASE("review 8: a cached node keeps its note", "[regions][executor]") {
+    const auto doc = doc_of("pipeline \"r\" v2\nnode x = gen(kind=sine, duration=1)\nnode a = take(region=5s..6s)\nx -> a\nprobe a\n");
+    const auto graph = build_graph(doc, std::filesystem::temp_directory_path());
+    REQUIRE(graph);
+    ResultCache cache{std::size_t{1} << 26};
+    core::CancelToken cancel;
+    REQUIRE(run_graph(*graph, cache, {}, cancel));
+    const auto again = run_graph(*graph, cache, {}, cancel);
+    REQUIRE(again);
+    const auto it = std::ranges::find(again->nodes, std::string{"a"}, &NodeStatus::id);
+    REQUIRE(it != again->nodes.end());
+    CHECK(it->state == NodeState::cached);
+    CHECK_THAT(it->message, ContainsSubstring("5s..6s"));
+}
+
+TEST_CASE("review 8: bounds are plain decimal numbers on every platform", "[regions]") {
+    for (const auto* text : {"0x1p-3s..0x1p-2s", "0s..1e308s", "0s..infs", "0s..nans", "0s..1.5e+9s", "0s..+1s"}) {
+        INFO(text);
+        CHECK_FALSE(parse_region(text));
+    }
+    CHECK(parse_region("0s..1e2s"));
+    CHECK(parse_region("0.5s..1.25s"));
+}
+
+TEST_CASE("review 8: a region error names the region line", "[regions]") {
+    const auto bad = flatten(doc_of("pipeline \"r\" v2\nregion r = $nope..1s\nnode x = gen(kind=sine)\n"));
+    REQUIRE_FALSE(bad);
+    CHECK_THAT(bad.error().message, ContainsSubstring("region r"));
+}

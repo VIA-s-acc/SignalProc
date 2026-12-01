@@ -1,5 +1,7 @@
 #include "pipeline/region.hpp"
 
+#include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <locale>
@@ -28,11 +30,18 @@ bool bound(std::string_view text, double& value, bool& seconds) {
     seconds = text.ends_with('s');
     if (seconds) {
         text.remove_suffix(1);
-        if (text.empty() || text.front() == '+' || text.front() == '-') return false;
+        if (text.empty() || (!std::isdigit(static_cast<unsigned char>(text.front())) && text.front() != '.')) return false;
+        const auto mantissa = text.substr(0, text.find_first_of("eE"));
+        if (!std::ranges::all_of(mantissa, [](char c) { return std::isdigit(static_cast<unsigned char>(c)) || c == '.'; })) return false;
+        if (mantissa.size() < text.size()) {
+            auto exponent = text.substr(mantissa.size() + 1);
+            if (!exponent.empty() && (exponent.front() == '-' || exponent.front() == '+')) exponent.remove_prefix(1);
+            if (exponent.empty() || !std::ranges::all_of(exponent, [](char c) { return std::isdigit(static_cast<unsigned char>(c)); })) return false;
+        }
         std::istringstream in{std::string{text}};
         in.imbue(std::locale::classic());
         in >> value;
-        return !in.fail() && in.peek() == std::char_traits<char>::eof() && std::isfinite(value) && value >= 0;
+        return !in.fail() && in.peek() == std::char_traits<char>::eof() && std::isfinite(value) && value >= 0 && value <= kMaxSamples;
     }
     long long n = 0;
     const auto r = std::from_chars(text.data(), text.data() + text.size(), n);

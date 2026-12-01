@@ -782,6 +782,7 @@ core::Result<void> rename_variable(PipelineDoc& doc, std::string_view from, std:
         return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.bad_name")), fmt::arg("name", to)))};
     if (const auto other = std::ranges::find(doc.lets, to, &LetDecl::name); other != doc.lets.end() && other != it)
         return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.duplicate")), fmt::arg("name", to), fmt::arg("line", other->line)))};
+    if (own_block(&doc, to)) return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.block_name")), fmt::arg("name", to)))};
     it->name = std::string{to};
     for (auto& l : doc.lets) l.value = rename_variable_in(l.value, from, to);
     for (auto& n : doc.nodes)

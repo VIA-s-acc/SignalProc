@@ -409,6 +409,7 @@ core::Result<void> PipelineModel::add_variable(std::string_view name, std::strin
     if (!valid || value.empty()) return core::make_error(core::Errc::invalid_argument, tr("tui.pipeline.vars.bad_add"));
     if (std::any_of(doc_.lets.begin(), doc_.lets.end(), [&](const auto& l) { return l.name == name; }))
         return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("tui.pipeline.vars.exists")), fmt::arg("name", name)));
+    if (pipeline::find_own_block(doc_, name)) return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.vars.block_name")), fmt::arg("name", name)));
     auto next = doc_;
     next.version = pipeline::kSigVersion;
     next.lets.push_back({std::string{name}, std::string{value}});
@@ -424,6 +425,7 @@ core::Result<bool> PipelineModel::put_region(std::string_view name, std::string_
     const auto it = std::ranges::find(next.lets, name, &pipeline::LetDecl::name);
     if (it != next.lets.end() && !it->region)
         return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("tui.pipeline.region.taken")), fmt::arg("name", name)));
+    if (pipeline::find_own_block(next, name)) return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.vars.block_name")), fmt::arg("name", name)));
     const bool added = it == next.lets.end();
     if (added) next.lets.push_back({std::string{name}, std::string{value}, 0, {}, true});
     if (auto ok = pipeline::apply_set(next, std::string{name} + "=" + std::string{value}); !ok) return std::unexpected{ok.error()};

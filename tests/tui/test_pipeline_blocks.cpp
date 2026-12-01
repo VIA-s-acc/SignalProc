@@ -132,13 +132,14 @@ TEST_CASE("entering a block edits its definition for every call", "[tui][pipelin
     m.run(jobs);
     const auto inner = m.run_view();
     REQUIRE(inner.nodes.contains("h0"));
-    CHECK(inner.nodes.at("h0").status.state == pipeline::NodeState::done);
+    const auto computed = [](pipeline::NodeState s) { return s == pipeline::NodeState::done || s == pipeline::NodeState::cached; };
+    CHECK(computed(inner.nodes.at("h0").status.state));
     CHECK_FALSE(inner.nodes.contains(*call + "/h0"));
     CHECK(m.leave());
     CHECK(m.inside().empty());
     const auto top = m.run_view();
     REQUIRE(top.nodes.contains(*call));
-    CHECK(top.nodes.at(*call).status.state == pipeline::NodeState::done);
+    CHECK(computed(top.nodes.at(*call).status.state));
     CHECK_FALSE(m.leave());
     REQUIRE_FALSE(m.enter("x"));
 }

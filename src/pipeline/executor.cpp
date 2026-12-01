@@ -211,7 +211,7 @@ private:
             status_[i].shapes.clear();
             for (const auto& v : *outputs_[i]) status_[i].shapes.push_back(shape_of(v));
                 }
-                return set(i, NodeState::cached);
+                return set(i, NodeState::cached, cache_.note(keys_[i]));
             }
         std::vector<Value> copies;
         std::span<const Value> inputs;
@@ -295,11 +295,11 @@ private:
             status_[i].shapes.clear();
             for (const auto& v : *produced) status_[i].shapes.push_back(shape_of(v));
         }
-        if (!n.type->side_effect) cache_.put(keys_[i], produced);
-        outputs_[i] = produced;
-        fresh_[i] = std::move(produced);
         std::string message;
         for (const auto& line : notes) message += (message.empty() ? "" : "\n") + line;
+        if (!n.type->side_effect) cache_.put(keys_[i], produced, message);
+        outputs_[i] = produced;
+        fresh_[i] = std::move(produced);
         set(i, NodeState::done, std::move(message));
     }
 
