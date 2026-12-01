@@ -28,6 +28,14 @@ Homebrew, on macOS and Linux:
 brew install VIA-s-acc/signals/signals
 ```
 
+Every version also has its own Homebrew formula, `signals@MAJOR.MINOR`: it stays on that version and only takes its fixes. For example, 0.9:
+
+```bash
+brew install VIA-s-acc/signals/signals@0.9
+```
+
+It installs the same `signals` command, so remove the other one first (`brew uninstall signals`). The versions are listed in the [tap README](https://github.com/VIA-s-acc/homebrew-signals). To keep the version you already have from upgrading, `brew pin signals` works too.
+
 The script takes the build of the latest release, checks its checksum and installs into your home folder, without `sudo`: `~/.local/bin/signals` on macOS and Linux, `%LOCALAPPDATA%\Programs\signals` on Windows. It also installs the man page and completions for bash and fish, and prints the line to add to `~/.zshrc` for zsh. Running it again updates the program. To pick a version or a folder: `… | sh -s -- --version v0.9.0 --dir ~/bin`; on Windows, the variables `SIGNALS_VERSION` and `SIGNALS_INSTALL_DIR`.
 
 ### By hand
@@ -36,7 +44,7 @@ Builds are on the [Releases](https://github.com/VIA-s-acc/SignalProc/releases) p
 
 | System | Archive |
 |---|---|
-| macOS 14 or newer, Apple Silicon and Intel | `signals-vX.Y.Z-macos-universal.tar.gz` (up to 0.8.0: `macos-arm64`, Apple Silicon only) |
+| macOS 14 or newer, Apple Silicon and Intel | `signals-vX.Y.Z-macos-universal.tar.gz` (0.3.0 to 0.8.0 inclusive: `macos-arm64`, Apple Silicon only; universal since 0.9.0) |
 | Linux x86_64, glibc 2.28 or newer (Ubuntu 20.04, Debian 10, RHEL 8) | `signals-vX.Y.Z-linux-x86_64.tar.gz` |
 | Windows 10 and 11, x86_64 | `signals-vX.Y.Z-windows-x86_64.zip` |
 

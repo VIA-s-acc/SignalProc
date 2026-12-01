@@ -1,0 +1,25 @@
+# Homebrew tap for Signals
+
+[Signals](https://github.com/VIA-s-acc/SignalProc) — filter banks, wavelets and Toeplitz matrices with a terminal interface.
+
+```bash
+brew install VIA-s-acc/signals/signals
+```
+
+The `signals` formula installs the prebuilt binaries of the newest release (now @NEWEST@) from the [releases](https://github.com/VIA-s-acc/SignalProc/releases) and follows every new release. macOS 14 or newer, Linux x86_64.
+
+## A fixed version
+
+Every release line also has its own formula, `signals@MAJOR.MINOR`. It stays on that line and only takes its patch releases:
+
+```bash
+brew install VIA-s-acc/signals/signals@@LATEST_MINOR@
+```
+
+It installs the same `signals` command, so remove the other one first (`brew uninstall signals`, or `brew unlink signals` to keep it). To stay on the version you already have instead, `brew pin signals` stops `brew upgrade` from touching it.
+
+| Formula | Version | macOS |
+|---|---|---|
+@ROWS@
+
+The files here are written on every release by `packaging/homebrew/render-tap.sh` in the Signals repository; edit the template there, not the formulas.

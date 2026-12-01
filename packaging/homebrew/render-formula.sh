@@ -1,10 +1,15 @@
 #!/bin/sh
-# Usage: render-formula.sh <tag> <SHA256SUMS>
-# Prints the Homebrew formula for that release.
+# Usage: render-formula.sh [--versioned] <tag> <SHA256SUMS>
+# Prints the Homebrew formula for that release: signals, or with --versioned signals@MAJOR.MINOR.
 set -eu
 
+versioned=no
+if [ "${1:-}" = "--versioned" ]; then
+    versioned=yes
+    shift
+fi
 if [ "$#" -ne 2 ]; then
-    echo "usage: render-formula.sh <tag> <SHA256SUMS>" >&2
+    echo "usage: render-formula.sh [--versioned] <tag> <SHA256SUMS>" >&2
     exit 2
 fi
 tag=$1
@@ -41,10 +46,25 @@ else
     exit 1
 fi
 
-MACOS=$macos EXTRAS=$extras VERSION=${tag#v} TAG=$tag URL=$url SHA_LINUX=$linux awk '
+class=Signals
+conflicts=""
+if [ "$versioned" = yes ]; then
+    minor=$(echo "${tag#v}" | sed -nE 's/^([0-9]+)\.([0-9]+)\..*/\1\2/p')
+    if [ -z "$minor" ]; then
+        echo "cannot read MAJOR.MINOR from $tag" >&2
+        exit 1
+    fi
+    class="SignalsAT$minor"
+    conflicts='
+  conflicts_with "signals", because: "both install the signals command"'
+fi
+
+CLASS=$class CONFLICTS=$conflicts MACOS=$macos EXTRAS=$extras VERSION=${tag#v} TAG=$tag URL=$url SHA_LINUX=$linux awk '
     $0 == "@MACOS@" { print ENVIRON["MACOS"]; next }
     $0 == "@EXTRAS@" { if (ENVIRON["EXTRAS"] != "") print ENVIRON["EXTRAS"]; next }
+    $0 == "@CONFLICTS@" { if (ENVIRON["CONFLICTS"] != "") print ENVIRON["CONFLICTS"]; next }
     {
+        gsub(/@CLASS@/, ENVIRON["CLASS"])
         gsub(/@VERSION@/, ENVIRON["VERSION"])
         gsub(/@TAG@/, ENVIRON["TAG"])
         gsub(/@URL@/, ENVIRON["URL"])

@@ -75,3 +75,18 @@ jobs:
           echo "install took $(( $(date +%s) - start ))s"
           signals --version
           brew test signals
+      - name: Install a fixed version with brew
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api repos/VIA-s-acc/homebrew-signals > /dev/null 2>&1; then exit 0; fi
+          version=$(signals --version | awk '{ print $2 }')
+          minor=$(echo "$version" | cut -d. -f1-2)
+          brew uninstall signals
+          brew install "VIA-s-acc/signals/signals@$minor"
+          signals --version | grep -qF "$version"
+          brew test "signals@$minor"
+          for formula in $(gh api repos/VIA-s-acc/homebrew-signals/contents/Formula --jq '.[].name' | sed -n 's/\.rb$//p'); do
+            if brew commands --quiet | grep -qx trust; then brew trust --formula "VIA-s-acc/signals/$formula"; fi
+            brew fetch --formula "VIA-s-acc/signals/$formula"
+          done
