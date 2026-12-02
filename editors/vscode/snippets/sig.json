@@ -22,6 +22,13 @@
     ],
     "description": "Declare a region: intervals in seconds or samples; take and splice use it as $name"
   },
+  "Mark": {
+    "prefix": "mark",
+    "body": [
+      "mark ${1:0.5s} \"${2:text}\""
+    ],
+    "description": "Mark a moment on every time plot: seconds with s or a $variable, and an optional text"
+  },
   "Library": {
     "prefix": "use",
     "body": [

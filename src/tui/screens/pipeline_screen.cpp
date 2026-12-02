@@ -224,7 +224,7 @@ std::vector<Hint> PipelineScreen::hints() const {
             {"v", tr("tui.pipeline.hint.view")},          {"n", tr("tui.pipeline.hint.name")},     {"k", tr("tui.pipeline.hint.channels")},     {"S", tr("tui.pipeline.hint.sweep")},     {"D", tr("tui.pipeline.hint.duplicate")},  {"y", tr("tui.pipeline.hint.copy_probe")},  {"x", tr("tui.pipeline.hint.save_probe")},  {"P", tr("tui.pipeline.hint.python")},  {"w", tr("tui.pipeline.hint.compare")},  {"+ − E", tr("tui.pipeline.hint.digits")},     {"L", tr("tui.pipeline.hint.layout")},   {tr("tui.pipeline.key.drag"), tr("tui.pipeline.hint.connect")},
             {"c/C", tr("tui.pipeline.hint.connect_keys")}, {"m", tr("tui.pipeline.hint.mark")}, {"b", tr("tui.pipeline.hint.collapse")},
             {"u", tr("tui.pipeline.hint.expand")},         {"i", tr("tui.pipeline.hint.enter")},       {"Esc", tr("tui.pipeline.hint.leave")},
-            {tr("tui.pipeline.key.span_drag"), tr("tui.pipeline.hint.select_span")}, {"g", tr("tui.pipeline.hint.region")}, {"t", tr("tui.pipeline.hint.mark")}};
+            {tr("tui.pipeline.key.span_drag"), tr("tui.pipeline.hint.select_span")}, {"g", tr("tui.pipeline.hint.region")}, {"t", tr("tui.pipeline.hint.time_mark")}};
 }
 
 const pipeline::GraphNode* PipelineScreen::selected_node() const {

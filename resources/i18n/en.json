@@ -691,7 +691,7 @@
   "tui.pipeline.mark.rename": "a mark has no name: Enter changes its time and text",
   "tui.pipeline.mark.no_sweep": "a sweep goes over variables; a mark is edited with Enter",
   "tui.pipeline.cmd.mark": "Pipeline: mark on the probe…",
-  "tui.pipeline.hint.mark": "mark",
+  "tui.pipeline.hint.time_mark": "mark on the probe",
   "tui.menu.mark_here": "Mark here…",
   "tui.signal.hint.mark": "mark at cursor A",
   "tui.signal.cmd.mark": "Signal: mark at cursor A…",

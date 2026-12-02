@@ -1364,7 +1364,7 @@
   "tui.pipeline.mark.rename": "у метки нет имени: Enter меняет её время и текст",
   "tui.pipeline.mark.no_sweep": "серия перебирает переменные, а метка правится Enter",
   "tui.pipeline.cmd.mark": "Конвейер: метка на щупе…",
-  "tui.pipeline.hint.mark": "метка",
+  "tui.pipeline.hint.time_mark": "метка на щупе",
   "tui.menu.mark_here": "Метка здесь…",
   "tui.signal.hint.mark": "метка в курсоре A",
   "tui.signal.cmd.mark": "Сигнал: метка в курсоре A…",
