@@ -29,6 +29,12 @@ struct NamedRegion {
     std::vector<Interval> intervals;
 };
 
+struct MarkTime {
+    double seconds = 0;
+    std::string text;
+    int line = 0;
+};
+
 struct LetValue {
     std::string name, text;
     std::optional<double> number;
@@ -40,6 +46,8 @@ core::Result<std::string> substitute(std::string_view value, const Scope& scope,
 std::vector<std::string> variables_in(std::string_view value);
 std::vector<LetValue> let_values(std::span<const LetDecl> lets);
 std::vector<NamedRegion> regions_of(const PipelineDoc& doc);
+core::Result<double> mark_seconds(std::string_view at, const Scope& scope);
+std::vector<MarkTime> marks_of(const PipelineDoc& doc);
 std::string rename_variable_in(std::string_view text, std::string_view from, std::string_view to);
 std::expected<PipelineDoc, SigError> flatten(const PipelineDoc& doc, const FlattenOptions& options = {});
 std::vector<BlockType> own_block_types(const PipelineDoc& doc);

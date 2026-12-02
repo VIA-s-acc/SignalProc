@@ -41,6 +41,12 @@ struct LetDecl {
     bool region = false;
 };
 
+struct MarkDecl {
+    std::string at, text;
+    int line = 0;
+    Comments comments = {};
+};
+
 struct PortRef {
     std::string node, port;
     int line = 0, column = 0;
@@ -89,6 +95,7 @@ struct PipelineDoc {
     std::string name;
     int version = kSigVersion;
     std::vector<LetDecl> lets;
+    std::vector<MarkDecl> marks = {};
     std::vector<NodeDecl> nodes;
     std::vector<Edge> edges;
     std::vector<ProbeDecl> probes;

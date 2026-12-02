@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <charconv>
 #include <map>
+#include <type_traits>
 #include <utility>
 
 #include <fmt/format.h>
@@ -165,8 +166,25 @@ private:
         } else if (directive_ahead(word, rest_of_line())) {
             if (version_ < 2) fail(line, column, fmt::format(fmt::runtime(tr("pipeline.sig.v2_directive")), fmt::arg("word", word)));
             if (!document && word != "let") fail(line, column, fmt::format(fmt::runtime(tr("pipeline.blocks.nested")), fmt::arg("word", word)));
-            if (word != "let" && word != "region") fail(line, column, fmt::format(fmt::runtime(tr("pipeline.sig.unknown_directive")), fmt::arg("word", word)));
+            if (word != "let" && word != "region" && word != "mark") fail(line, column, fmt::format(fmt::runtime(tr("pipeline.sig.unknown_directive")), fmt::arg("word", word)));
             skip(false);
+            if (word == "mark") {
+                if constexpr (std::is_same_v<Body, PipelineDoc>) {
+                    MarkDecl mark;
+                    mark.line = line;
+                    const int al = line_, ac = column_;
+                    mark.at = bare_value();
+                    const bool variable = mark.at.size() > 1 && mark.at.front() == '$' && ident_start(mark.at[1]) &&
+                                          std::all_of(mark.at.begin() + 2, mark.at.end(), ident_char);
+                    if (!variable && !parse_seconds(mark.at)) fail(al, ac, fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", mark.at)));
+                    skip(false);
+                    if (peek() == '"') mark.text = string_value();
+                    end_of_line();
+                    mark.comments = take_comments();
+                    body.marks.push_back(std::move(mark));
+                }
+                return;
+            }
             LetDecl let;
             let.line = line;
             let.region = word == "region";
@@ -708,6 +726,14 @@ std::string write_sig(const PipelineDoc& doc) {
             out += let_line(l) + after(l.comments.after) + "\n";
         }
     }
+    if (!doc.marks.empty()) {
+        out += "\n";
+        first = true;
+        for (const auto& m : doc.marks) {
+            above(m.comments);
+            out += "mark " + m.at + (m.text.empty() ? std::string{} : " " + quoted(m.text)) + after(m.comments.after) + "\n";
+        }
+    }
     if (!doc.blocks.empty()) {
         out += "\n";
         first = true;
@@ -785,6 +811,7 @@ core::Result<void> rename_variable(PipelineDoc& doc, std::string_view from, std:
     if (own_block(&doc, to)) return std::unexpected{set_error(fmt::format(fmt::runtime(tr("pipeline.vars.block_name")), fmt::arg("name", to)))};
     it->name = std::string{to};
     for (auto& l : doc.lets) l.value = rename_variable_in(l.value, from, to);
+    for (auto& m : doc.marks) m.at = rename_variable_in(m.at, from, to);
     for (auto& n : doc.nodes)
         for (auto& [key, value] : n.params) value = rename_variable_in(value, from, to);
     return {};

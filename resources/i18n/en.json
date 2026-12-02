@@ -766,6 +766,7 @@
   "pipeline.vars.bad_name": "“{name}” is not a valid name: Latin letters, digits and _, starting with a letter or _",
   "pipeline.vars.block_name": "{name} is the name of an own block in this file: choose another",
   "pipeline.region.empty": "the region is empty: give at least one interval such as 0.5s..1.2s",
+  "pipeline.mark.time": "the mark time “{value}” does not fit: write seconds with s (0.42s) or a variable holding seconds; samples do not fit, the graph's sources may have different rates",
   "pipeline.region.bad_interval": "“{interval}” is not an interval: write from..to, for example 0.5s..1.2s or 4000..9600",
   "pipeline.region.bad_bound": "bound “{bound}” in {interval}: write seconds with s (0.5s) or a whole number of samples (4000)",
   "pipeline.region.mixed": "the bounds of {interval} are in different units: write both in seconds or both in samples",
