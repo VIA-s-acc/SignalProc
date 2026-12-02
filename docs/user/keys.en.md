@@ -43,6 +43,7 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `drag` | pan |
 | `Ctrl+drag` | select |
 | `g` | selection as a graph region |
+| `t` | mark at cursor A |
 
 ## 2 Spectrum ▸ Spectrogram
 
@@ -268,6 +269,7 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `Esc` | leave the block |
 | `Ctrl+drag on a probe` | select a span |
 | `g` | region to graph |
+| `t` | mark on the probe |
 
 ### Variables panel
 

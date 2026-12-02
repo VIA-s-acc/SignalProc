@@ -99,6 +99,9 @@ public:
     core::Result<void> remove_variable(std::string_view name);
     core::Result<bool> put_region(std::string_view name, std::string_view value);
     core::Result<void> rename_variable(std::string_view from, std::string_view to);
+    core::Result<void> add_mark(std::string_view at, std::string_view text);
+    core::Result<void> set_mark(std::size_t index, std::string_view at, std::string_view text);
+    core::Result<void> remove_mark(std::size_t index);
     std::vector<std::string> uses_of(std::string_view name) const;
     core::Result<void> toggle_bypass(std::string_view node);
     void toggle_probe(const pipeline::PortRef& at);

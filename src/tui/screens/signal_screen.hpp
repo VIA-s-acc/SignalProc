@@ -79,6 +79,8 @@ private:
     bool playing() const;
     void toggle_playback();
     void ask_region();
+    void ask_mark(std::optional<double> at);
+    void list_marks();
     static Panel panel_of(const std::string& key);
     static std::string key_of(Panel p);
 

@@ -14,6 +14,7 @@
 #include "core/spectral.hpp"
 #include "i18n/i18n.hpp"
 #include "io/temp_file.hpp"
+#include "pipeline/flatten.hpp"
 #include "pipeline/layout.hpp"
 #include "svg/svg.hpp"
 
@@ -37,7 +38,7 @@ std::string channel_name(std::size_t c, std::size_t channels) { return channels 
 
 std::string cell(double v) { return fmt::format("{:.6g}", v); }
 
-svg::Chart time_chart(const core::AudioBuffer& a, const std::string& title) {
+svg::Chart time_chart(const core::AudioBuffer& a, const std::string& title, const pipeline::PipelineDoc& doc) {
     svg::Chart c;
     c.title = title;
     const double rate = a.sample_rate > 0 ? a.sample_rate : 1.0;
@@ -64,6 +65,9 @@ svg::Chart time_chart(const core::AudioBuffer& a, const std::string& title) {
         }
         c.series.push_back(std::move(s));
     }
+    for (const auto& r : pipeline::regions_of(doc))
+        for (const auto& iv : r.intervals) c.bands.push_back({iv.seconds ? iv.from : iv.from / rate, iv.seconds ? iv.to : iv.to / rate, r.name});
+    for (const auto& m : pipeline::marks_of(doc)) c.marks.push_back({m.seconds, m.text});
     return c;
 }
 
@@ -148,7 +152,7 @@ core::Result<void> write_run_report(const std::filesystem::path& report, const p
             md += fmt::format(fmt::runtime(tr("pipeline.report.signal")), fmt::arg("channels", a->channels.size()), fmt::arg("frames", a->frames()),
                               fmt::arg("rate", cell(a->sample_rate))) +
                   "\n\n";
-            auto time = plot(time_chart(*a, name + " · " + tr("pipeline.report.time")), folder, folder_name, stem + "_time");
+            auto time = plot(time_chart(*a, name + " · " + tr("pipeline.report.time"), doc), folder, folder_name, stem + "_time");
             if (!time) return std::unexpected{time.error()};
             md += *time;
             if (const auto chart = spectrum_chart(*a, name + " · " + tr("pipeline.report.spectrum"))) {

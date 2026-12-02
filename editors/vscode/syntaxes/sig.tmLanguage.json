@@ -16,6 +16,9 @@
       "include": "#let"
     },
     {
+      "include": "#mark"
+    },
+    {
       "include": "#block"
     },
     {
@@ -102,6 +105,30 @@
         {
           "match": "[A-Za-z_][A-Za-z0-9_.\\-]*",
           "name": "constant.other.value.signals-sig"
+        }
+      ]
+    },
+    "mark": {
+      "begin": "^\\s*(mark)(?=\\s+(?:[\\d.$\"]|-(?!>)))",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.mark.signals-sig"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#variable"
+        },
+        {
+          "match": "(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?s\\b",
+          "name": "constant.numeric.time.signals-sig"
         }
       ]
     },

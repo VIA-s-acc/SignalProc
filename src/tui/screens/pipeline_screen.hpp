@@ -78,6 +78,8 @@ private:
     void ask_new_variable(std::string initial = {});
     void ask_rename_variable();
     void ask_region();
+    void ask_mark(std::optional<double> at);
+    void add_mark_line(std::string_view line);
     std::optional<std::pair<double, double>> probe_range() const;
     void clear_span();
     std::optional<double> probe_time_at(int x, int y) const;

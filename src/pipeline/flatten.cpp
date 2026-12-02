@@ -194,6 +194,26 @@ std::vector<NamedRegion> regions_of(const PipelineDoc& doc) {
     return out;
 }
 
+core::Result<double> mark_seconds(std::string_view at, const Scope& scope) {
+    auto text = std::string{at};
+    if (at.starts_with('$')) {
+        auto value = substitute(at, scope, Kind::text);
+        if (!value) return std::unexpected{value.error()};
+        text = std::move(*value);
+    }
+    if (const auto seconds = parse_seconds(text)) return *seconds;
+    return std::unexpected{fault(fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", text)))};
+}
+
+std::vector<MarkTime> marks_of(const PipelineDoc& doc) {
+    std::vector<MarkTime> out;
+    const auto scope = resolve_lets(doc.lets);
+    if (!scope) return out;
+    for (const auto& m : doc.marks)
+        if (const auto seconds = mark_seconds(m.at, *scope)) out.push_back({*seconds, m.text, m.line});
+    return out;
+}
+
 std::string rename_variable_in(std::string_view text, std::string_view from, std::string_view to) {
     std::string out;
     for (std::size_t at = 0; at < text.size();) {
@@ -502,6 +522,8 @@ std::expected<PipelineDoc, SigError> flatten(const PipelineDoc& doc, const Flatt
         if (!text) return std::unexpected{SigError{l.line, 0, "region " + l.name + ": " + text.error().message}};
         if (const auto region = parse_region(*text); !region) return std::unexpected{SigError{l.line, 0, "region " + l.name + ": " + region.error().message}};
     }
+    for (const auto& m : doc.marks)
+        if (const auto seconds = mark_seconds(m.at, *scope); !seconds) return std::unexpected{SigError{m.line, 0, "mark " + m.at + ": " + seconds.error().message}};
     for (auto& p : out.probes) {
         if (p.at.node.find('/') == std::string::npos) continue;
         const std::vector<NodeDecl>* nodes = &doc.nodes;

@@ -1,5 +1,7 @@
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -144,4 +146,45 @@ TEST_CASE("the notebook gives the graph variables their own cell", "[py-notebook
     CHECK(joined(cells.at(3)).find("db = -6\nGRAPH = {\"db\": -6}") != std::string::npos);
     const auto plain = nlohmann::json::parse(build(kGraph, python::ScriptKind::notebook, "plain.ipynb").text);
     for (const auto& c : plain.at("cells")) CHECK(joined(c).find("GRAPH") == std::string::npos);
+}
+
+TEST_CASE("the notebook bridge draws marks and regions on its signal plots", "[py-notebook]") {
+    const std::string text = "pipeline \"nb\" v2\n"
+                             "let t_hit = 0.03s\n"
+                             "region speech = 0.01s..0.02s\n"
+                             "mark 0.005s \"onset\"\n"
+                             "mark $t_hit \"hit\"\n"
+                             "node x = gen(kind=sine, freq=440, rate=8000, duration=0.05)\n"
+                             "probe x as \"x\"\n";
+    const auto nb = nlohmann::json::parse(build(text, python::ScriptKind::notebook, "marks.ipynb").text);
+    std::string all;
+    for (const auto& c : code_cells(nb)) all += c + "\n";
+    CHECK(all.find("MARKS = [(0.005, \"onset\"), (t_hit, \"hit\")]") != std::string::npos);
+    CHECK(all.find("REGIONS = [(\"speech\", speech)]") != std::string::npos);
+    CHECK(all.find("plot_signal(x, x_fs, \"x\", MARKS, REGIONS)") != std::string::npos);
+    CHECK(build(kGraph, python::ScriptKind::notebook, "plain.ipynb").text.find("MARKS") == std::string::npos);
+    const char* exe = std::getenv("SIGNALS_PYTHON");
+    const std::string python = exe ? exe : "python3";
+    if (std::system((python + " -c \"import numpy, scipy, pywt, matplotlib\" > " + std::string{SIGNALS_NULL_DEVICE} + " 2>&1").c_str()) != 0) {
+        if (std::getenv("SIGNALS_REQUIRE_BRIDGE")) FAIL("python3 with numpy, scipy, PyWavelets and matplotlib is required: SIGNALS_REQUIRE_BRIDGE is set");
+        SKIP("no python3 with numpy, scipy, PyWavelets and matplotlib");
+    }
+    const auto dir = signals::test::temp_path("py-notebook-marks");
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+    std::ofstream{dir / "marks.sig"} << text;
+    const auto [code, out, err] = signals::test::run_cli({"signals", "python", (dir / "marks.sig").string(), "-o", (dir / "marks.ipynb").string()});
+    INFO(err);
+    REQUIRE(code == 0);
+    std::ifstream in{dir / "marks.ipynb"};
+    const auto written = nlohmann::json::parse(in);
+    std::ofstream script{dir / "marks_cells.py"};
+    for (const auto& c : code_cells(written)) script << c << "\n\n";
+    script.close();
+    const auto cmd = "cd \"" + dir.string() + "\" && MPLBACKEND=Agg " + python + " marks_cells.py > \"" + (dir / "out.txt").string() + "\" 2>&1";
+    const int status = std::system(cmd.c_str());
+    std::ifstream log{dir / "out.txt"};
+    const std::string output{std::istreambuf_iterator<char>{log}, std::istreambuf_iterator<char>{}};
+    INFO(output);
+    CHECK(status == 0);
 }

@@ -136,3 +136,19 @@ TEST_CASE("m7b: every tr_count key has all three forms", "[i18n]") {
     }
     CHECK(keys >= 10);
 }
+
+TEST_CASE("no dictionary declares a key twice", "[i18n]") {
+    for (const auto* file : {"ru.json", "en.json"}) {
+        std::ifstream in{std::filesystem::path{SIGNALS_SOURCE_DIR} / "resources" / "i18n" / file};
+        REQUIRE(in);
+        std::set<std::string> seen;
+        const std::regex key{R"re(^\s*"([^"]+)"\s*:)re"};
+        for (std::string line; std::getline(in, line);) {
+            std::smatch m;
+            if (!std::regex_search(line, m, key)) continue;
+            INFO(file << ": " << m[1].str());
+            CHECK(seen.insert(m[1].str()).second);
+        }
+        CHECK(seen.size() > 1000);
+    }
+}

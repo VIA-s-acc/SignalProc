@@ -65,6 +65,7 @@ add_executable(signals_tests
   cli/test_cli_audio.cpp
   cli/test_cli_tui.cpp
   cli/test_cli_blocks.cpp
+  cli/test_cli_report_marks.cpp
   tui/test_npz_exports.cpp
   tui/test_harness.cpp
   tui/test_format.cpp
@@ -143,6 +144,7 @@ add_executable(signals_tests
   pipeline/test_report_fields.cpp
   pipeline/test_vars.cpp
   pipeline/test_regions.cpp
+  pipeline/test_marks.cpp
   pipeline/test_blocks_parse.cpp
   pipeline/test_blocks_flatten.cpp
   learn/test_migrate_course.cpp
@@ -169,6 +171,7 @@ add_executable(signals_tests
   tui/test_pipeline_migrate.cpp
   tui/test_pipeline_vars.cpp
   tui/test_regions_ui.cpp
+  tui/test_marks.cpp
   tui/test_pipeline_blocks.cpp
   tui/test_user_blocks.cpp
   theory/test_latex.cpp

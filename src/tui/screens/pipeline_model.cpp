@@ -433,6 +433,45 @@ core::Result<bool> PipelineModel::put_region(std::string_view name, std::string_
     return added;
 }
 
+namespace {
+
+core::Result<void> check_marks(const pipeline::PipelineDoc& doc) {
+    for (const auto& m : doc.marks)
+        if (!pipeline::mark_time_valid(m.at))
+            return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", m.at)));
+    const auto scope = pipeline::resolve_lets(doc.lets);
+    if (!scope) return core::make_error(core::Errc::invalid_argument, scope.error().message);
+    for (const auto& m : doc.marks)
+        if (const auto seconds = pipeline::mark_seconds(m.at, *scope); !seconds) return std::unexpected{seconds.error()};
+    return {};
+}
+
+}  // namespace
+
+core::Result<void> PipelineModel::add_mark(std::string_view at, std::string_view text) {
+    auto next = doc_;
+    next.version = pipeline::kSigVersion;
+    next.marks.push_back({std::string{at}, std::string{text}});
+    if (auto ok = check_marks(next); !ok) return ok;
+    return commit(std::move(next));
+}
+
+core::Result<void> PipelineModel::set_mark(std::size_t index, std::string_view at, std::string_view text) {
+    if (index >= doc_.marks.size()) return core::make_error(core::Errc::invalid_argument, tr("tui.pipeline.mark.none"));
+    auto next = doc_;
+    next.marks[index].at = std::string{at};
+    next.marks[index].text = std::string{text};
+    if (auto ok = check_marks(next); !ok) return ok;
+    return commit(std::move(next));
+}
+
+core::Result<void> PipelineModel::remove_mark(std::size_t index) {
+    if (index >= doc_.marks.size()) return core::make_error(core::Errc::invalid_argument, tr("tui.pipeline.mark.none"));
+    auto next = doc_;
+    next.marks.erase(next.marks.begin() + static_cast<std::ptrdiff_t>(index));
+    return commit(std::move(next));
+}
+
 core::Result<void> PipelineModel::rename_variable(std::string_view from, std::string_view to) {
     auto next = doc_;
     if (auto ok = pipeline::rename_variable(next, from, to); !ok) return ok;
@@ -460,6 +499,8 @@ std::vector<std::string> PipelineModel::uses_of(std::string_view name) const {
         if (std::any_of(n.params.begin(), n.params.end(), [&](const auto& p) { return mentions(p.second); })) out.push_back(n.id);
     for (const auto& l : doc_.lets)
         if (l.name != name && mentions(l.value)) out.push_back("$" + l.name);
+    for (const auto& m : doc_.marks)
+        if (mentions(m.at)) out.push_back("mark " + m.at);
     return out;
 }
 

@@ -17,6 +17,7 @@
 #include "core/expr.hpp"
 #include "pipeline/docs.hpp"
 #include "pipeline/flatten.hpp"
+#include "pipeline/region.hpp"
 #include "pipeline/sweep.hpp"
 #include "pipeline/executor.hpp"
 #include "pipeline/npz_values.hpp"
@@ -92,6 +93,7 @@ public:
         em_.set_notebook(o_.kind == ScriptKind::notebook);
         prepare();
         declare_variables();
+        declare_annotations();
         name_nodes();
         if (auto ok = emit_nodes(); !ok) return std::unexpected{ok.error()};
         em_.function("verify");
@@ -158,6 +160,23 @@ private:
         graph_line_ = "GRAPH = {" + graph + "}";
         now_ = "{" + now + "}";
         em_.function("graph_changed");
+    }
+
+    void declare_annotations() {
+        if (!em_.notebook() || (doc_.marks.empty() && std::ranges::none_of(doc_.lets, &pipeline::LetDecl::region))) return;
+        std::string marks, regions;
+        for (const auto& m : doc_.marks) {
+            std::string at;
+            if (m.at.starts_with('$')) {
+                at = em_.py_var(m.at.substr(1));
+            } else {
+                at = em_.number(pipeline::parse_seconds(m.at).value_or(0.0));
+            }
+            marks += (marks.empty() ? "" : ", ") + std::string{"("} + at + ", " + py_str(m.text) + ")";
+        }
+        for (const auto& l : doc_.lets)
+            if (l.region) regions += (regions.empty() ? "" : ", ") + std::string{"("} + py_str(l.name) + ", " + em_.py_var(l.name) + ")";
+        annotation_lines_ = {"MARKS = [" + marks + "]", "REGIONS = [" + regions + "]"};
     }
 
     std::string variables_block() const {
@@ -264,7 +283,8 @@ private:
             const auto in = input_of(p.source);
             if (in.expr.empty() || !in.value || !std::holds_alternative<core::AudioBuffer>(*in.value)) continue;
             em_.function("plot_signal");
-            block.plots.push_back(fmt::format("plot_signal({}, {}, {})", in.expr, in.fs, py_str(p.name)));
+            const std::string extra = annotation_lines_.empty() ? std::string{} : std::string{", MARKS, REGIONS"};
+            block.plots.push_back(fmt::format("plot_signal({}, {}, {}{})", in.expr, in.fs, py_str(p.name), extra));
         }
     }
 
@@ -506,9 +526,11 @@ private:
         std::string imports = "from pathlib import Path\n\nimport numpy as np\n";
         for (const auto& line : em_.imports()) imports += line + "\n";
         cells.push_back(cell("code", imports));
-        if (!var_lines_.empty()) {
+        if (!var_lines_.empty() || !annotation_lines_.empty()) {
             cells.push_back(cell("markdown", "### " + tr("python.notebook.vars") + "\n\n" + tr("python.notebook.vars.hint")));
-            cells.push_back(cell("code", variables_block()));
+            std::string params = var_lines_.empty() ? std::string{} : variables_block();
+            for (const auto& line : annotation_lines_) params += line + "\n";
+            cells.push_back(cell("code", params));
         }
         std::string functions;
         for (const auto& f : em_.functions()) functions += (functions.empty() ? "" : "\n\n") + f;
@@ -1050,6 +1072,7 @@ private:
     std::deque<Value> keep_;
     bool pywt_sign_ = false;
     std::vector<std::string> var_lines_;
+    std::vector<std::string> annotation_lines_;
     std::string graph_line_, now_;
     std::map<std::string, std::size_t, std::less<>> index_;
     std::map<std::string, const pipeline::BlockDef*, std::less<>> defs_, instance_def_;

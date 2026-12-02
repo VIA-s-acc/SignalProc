@@ -36,6 +36,7 @@ One statement per line. The order of lines does not matter: a wire may come befo
 - `pipeline "name" v2` — the header: the graph name in quotes and the format version. The current version is `v2`. The program reads `v1` files itself and migrates them to `v2` when it opens them (section «Format versions»).
 - `let name = value` — a variable (section «Variables»).
 - `region name = from..to, …` — a region: a named list of time intervals (section «Regions»).
+- `mark time "text"` — a mark: a moment drawn on the plots (section «Marks»).
 - `node id = block(param=value, …)` — a node. The id consists of Latin letters, digits and underscores and starts with a letter or `_`; ids are unique. Parameters are comma-separated in any order; omitted ones take their defaults, so `add()` and plain `add` are the same. A line may break inside the parentheses.
 - `node id = block(…) bypass` — the node is bypassed: its input goes straight to its output and the block is not computed. Only blocks whose input and output have the same type can be bypassed.
 - `a -> b -> c` — a chain of wires: the output of `a` into `b`, the output of `b` into `c`. A port follows a dot: `x -> pr.ref`, `sum -> pr.in`, `lms.e -> out`. A port is not allowed in the middle of a chain; split such a chain into two lines.
@@ -130,6 +131,28 @@ Where regions show up as well:
 - **Interface.** A selection on «Signal» (`Ctrl`+drag, or `v` from cursor A to B) and on the time view of a «Pipeline» probe (`Ctrl+drag` on the plot, `Esc` clears it) becomes a region with the `g` key, the «Region to graph…» item of the right-click menu or a palette command `:`. The program asks for a name: a new name adds a region to the graph open in the «Pipeline» tab, and the name of an existing region replaces its intervals. Without a selection the visible part of the plot is taken, so a region can be set from the keyboard as well: zoom with `+ −`, pan with `< >` and press `g`. The graph's regions are drawn on the probe's time view as a strip with the name. In the «Variables» panel a region is a `region name = …` line: `Enter` edits the intervals, `n` renames it, `+` with the text `region name = 0.5s..1.2s` adds a new one.
 - **Python.** `signals python` writes a region at the top of the script as a string (`speech = "0.42s..1.10s, 1.60s..2.35s"`), and `take` and `splice` turn it into samples with the `region_spans` function. Change the string and the script computes with the new region.
 - **VS Code.** The extension highlights `region`, offers regions after `$` too and shows the `region` line on hover.
+
+### Marks {#sig-marks}
+
+A mark is a moment in time with a label. It is drawn on every time plot of a signal probe as a dotted vertical line with its text.
+
+```sig
+let t_click = 1.25s
+mark 0.42s "phrase starts"
+mark $t_click "click"
+```
+
+- **The time** is written in seconds with `s` only, or as a variable holding seconds. Samples are not accepted: a graph may have sources with different rates, and a sample number on one probe is another time on another. The text in quotes is optional.
+- **Counted from the start of the probe.** Signals in Signals carry no start time, so a mark stands `time` seconds from the start of each drawn probe: sample `n` is at `n / probe rate`. After `cut`, `pad`, `delay` or `take` the mark stays at the same seconds from the start of the probe and does not move with the signal. A mark past the end of a plot is not drawn.
+- **Inside your own block** there are no `mark` lines: marks belong to the whole file.
+
+Where marks show up as well:
+
+- **«Pipeline».** The graph's marks are drawn on the probe's time view. `t` puts a mark: the program asks for the time and the text separated by a space, no quotes needed, with the time filled in — the start of the selection on the probe or the middle of the visible part. The «Mark here…» item of the right-click menu puts it where you clicked. In the «Variables» panel marks are `mark …` lines after the variables and regions: `Enter` edits the time and text, `Del` removes, `+` with the text `mark 0.42s "text"` adds one.
+- **«Signal».** Here marks belong to the open file and are kept in the session by its path, not in a `.sig`. `t` puts a mark at cursor A (without the cursor, in the middle of the visible part) and asks for its text. If a mark is already there, `t` edits its text, and an empty text removes it. The right-click items «Mark here…» and «Marks of the file…»: the list of marks, choosing one moves cursor A to it.
+- **Export and report.** The SVG of any time plot and the plots of `signals run --report` draw marks and regions. CSV does not change.
+- **Python.** In the notebook `plot_signal` gets the marks and regions (`MARKS`, `REGIONS` in the «Graph parameters» cell) and draws them. A mark given by a variable refers to it, so a new value of the variable moves the mark.
+- **VS Code.** The extension highlights `mark` and the mark time and has a `mark` snippet.
 
 ### Your own blocks {#sig-own-blocks}
 

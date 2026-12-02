@@ -1,5 +1,5 @@
-const KEYWORDS = ['pipeline', 'use', 'let', 'region', 'block', 'in', 'out', 'node', 'probe'];
-const BOUNDARY = /^\s*(?:(?:pipeline|probe|let|region|block|use)\b|(?:in|out)\s+[A-Za-z_]|\})/;
+const KEYWORDS = ['pipeline', 'use', 'let', 'region', 'mark', 'block', 'in', 'out', 'node', 'probe'];
+const BOUNDARY = /^\s*(?:(?:pipeline|probe|let|region|block|use)\b|mark\s+(?:[\d.$"]|-(?!>))|(?:in|out)\s+[A-Za-z_]|\})/;
 const LET_LINE = /^\s*(let|region)\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/;
 
 function letValue(rest) {

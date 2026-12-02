@@ -13,7 +13,7 @@
 namespace signals::svg {
 namespace {
 
-constexpr std::string_view kBackground = "#FFFFFF", kInk = "#222222", kGrid = "#E4E4E4", kFrame = "#888888", kMark = "#999999";
+constexpr std::string_view kBackground = "#FFFFFF", kInk = "#222222", kGrid = "#E4E4E4", kFrame = "#888888", kMark = "#999999", kBand = "#E69F00", kTimeMark = "#CC79A7";
 constexpr double kLeft = 72, kRight = 24, kTop = 40, kBottom = 52;
 constexpr std::size_t kMaxRows = 300, kMaxCols = 600;
 
@@ -193,6 +193,21 @@ std::string to_svg(const Chart& c, int width, int height) {
     auto out = header(width, height, f);
     out += title(c.title, width);
     out += axes(c.x, c.y, f, true);
+    for (const auto& b : c.bands) {
+        const double a = std::max(px(std::min(b.from, b.to)), f.left), z = std::min(px(std::max(b.from, b.to)), f.left + f.width);
+        if (!(z > a)) continue;
+        out += fmt::format("<rect x=\"{:.2f}\" y=\"{:.2f}\" width=\"{:.2f}\" height=\"{:.2f}\" fill=\"{}\" fill-opacity=\"0.15\"/>\n", a, f.top, z - a, f.height, kBand);
+        if (!b.label.empty())
+            out += fmt::format("<text x=\"{:.2f}\" y=\"{:.2f}\" font-size=\"11\" fill=\"{}\">{}</text>\n", a + 3, f.top + 12, kBand, escape(b.label));
+    }
+    for (const auto& m : c.marks) {
+        const double frac = fraction(c.x, m.at);
+        if (!(frac >= 0 && frac <= 1)) continue;
+        out += fmt::format("<line x1=\"{0:.2f}\" y1=\"{1:.2f}\" x2=\"{0:.2f}\" y2=\"{2:.2f}\" stroke=\"{3}\" stroke-dasharray=\"2 3\"/>\n", px(m.at), f.top,
+                           f.top + f.height, kTimeMark);
+        if (!m.label.empty())
+            out += fmt::format("<text x=\"{:.2f}\" y=\"{:.2f}\" font-size=\"11\" fill=\"{}\">{}</text>\n", px(m.at) + 3, f.top + 26, kTimeMark, escape(m.label));
+    }
     for (double m : c.x_marks)
         out += fmt::format("<line x1=\"{0:.2f}\" y1=\"{1:.2f}\" x2=\"{0:.2f}\" y2=\"{2:.2f}\" stroke=\"{3}\" stroke-dasharray=\"4 3\"/>\n", px(m), f.top,
                            f.top + f.height, kMark);

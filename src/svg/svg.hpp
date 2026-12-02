@@ -27,11 +27,23 @@ struct Series {
     Marker marker = Marker::none;
 };
 
+struct Band {
+    double from = 0, to = 0;
+    std::string label = {};
+};
+
+struct TimeMark {
+    double at = 0;
+    std::string label = {};
+};
+
 struct Chart {
     std::string title;
     Axis x, y;
     std::vector<Series> series;
     std::vector<double> x_marks = {}, y_marks = {};
+    std::vector<Band> bands = {};
+    std::vector<TimeMark> marks = {};
     bool square = false;
 };
 

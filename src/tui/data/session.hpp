@@ -1,5 +1,8 @@
 #pragma once
 
+#include <map>
+#include <set>
+
 #include <cstddef>
 #include <filesystem>
 #include <mutex>
@@ -12,10 +15,16 @@ namespace signals::tui {
 
 enum class RecentKind { audio, graph };
 
+struct SessionMark {
+    double at = 0;
+    std::string text;
+};
+
 struct Session {
     std::string theme;
     int tab = 0;
     std::vector<std::filesystem::path> audio, graphs;
+    std::map<std::string, std::vector<SessionMark>> marks = {};
 };
 
 inline constexpr std::size_t kRecentFiles = 10;
@@ -34,6 +43,8 @@ public:
     void forget_recent();
     void set_theme(std::string name);
     void set_tab(int tab);
+    std::vector<SessionMark> marks(const std::filesystem::path& file) const;
+    void set_marks(const std::filesystem::path& file, std::vector<SessionMark> marks);
     bool fresh() const { return fresh_; }
     void save_now() const;
 
@@ -41,7 +52,8 @@ private:
     void save() const;
     std::filesystem::path file_;
     mutable std::mutex mutex_;
-    Session session_;
+    mutable Session session_;
+    std::set<std::string> touched_marks_;
     bool fresh_ = true;
 };
 
