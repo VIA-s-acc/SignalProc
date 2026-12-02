@@ -44,6 +44,11 @@ struct Band {
     std::string label = {};
 };
 
+struct PlotMark {
+    double at = 0;
+    std::string label = {};
+};
+
 struct PlotSpec {
     Axis x = {}, y = {};
     std::vector<Trace> traces = {};
@@ -52,6 +57,7 @@ struct PlotSpec {
     std::optional<double> playhead = {};
     std::optional<std::pair<double, double>> selection = {};
     std::vector<Band> bands = {};
+    std::vector<PlotMark> marks = {};
     std::vector<double> x_marks = {};
     std::vector<double> y_marks = {};
     bool labels = true;

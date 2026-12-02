@@ -93,10 +93,54 @@ std::vector<Hint> SignalScreen::hints() const {
             {tr("tui.signal.key.click"), tr("tui.signal.hint.click")},
             {tr("tui.signal.key.drag"), tr("tui.signal.hint.drag")},
             {tr("tui.signal.key.ctrl_drag"), tr("tui.signal.hint.select")},
-            {"g", tr("tui.signal.hint.region")}};
+            {"g", tr("tui.signal.hint.region")},
+            {"t", tr("tui.signal.hint.mark")}};
 }
 
-std::vector<Command> SignalScreen::commands() { return {{"signal.region", tr("tui.signal.cmd.region"), [this] { ask_region(); }}}; }
+std::vector<Command> SignalScreen::commands() {
+    return {{"signal.region", tr("tui.signal.cmd.region"), [this] { ask_region(); }},
+            {"signal.mark", tr("tui.signal.cmd.mark"), [this] { ask_mark(std::nullopt); }},
+            {"signal.marks", tr("tui.signal.cmd.marks"), [this] { list_marks(); }}};
+}
+
+void SignalScreen::ask_mark(std::optional<double> at) {
+    const auto d = model_->data();
+    if (!d || !ui_.session || !ui_.ask_text) return;
+    const double t = at.value_or(model_->cursor_a().value_or((model_->view_begin() + model_->view_end()) / 2));
+    auto marks = ui_.session->marks(d->path);
+    const double near = (model_->view_end() - model_->view_begin()) / std::max(1, wave_columns());
+    const auto hit = std::ranges::find_if(marks, [&](const SessionMark& m) { return std::abs(m.at - t) <= near; });
+    const bool existing = hit != marks.end();
+    const auto prompt = fmt::format(fmt::runtime(tr(existing ? "tui.signal.mark.edit_prompt" : "tui.signal.mark.prompt")), fmt::arg("time", format_number(existing ? hit->at : t, 6)));
+    ui_.ask_text(prompt, existing ? hit->text : std::string{}, [this, path = d->path, t, existing, where = existing ? hit->at : t](std::string text) {
+        auto list = ui_.session->marks(path);
+        const auto same = std::ranges::find(list, where, &SessionMark::at);
+        if (existing && same != list.end()) {
+            if (text.empty()) list.erase(same);
+            else same->text = std::move(text);
+        } else {
+            if (text.empty()) return;
+            list.push_back({t, std::move(text)});
+        }
+        ui_.session->set_marks(path, std::move(list));
+    });
+}
+
+void SignalScreen::list_marks() {
+    const auto d = model_->data();
+    if (!d || !ui_.session || !ui_.choose) return;
+    std::vector<Command> items;
+    for (const auto& m : ui_.session->marks(d->path))
+        items.push_back({"signal.mark_at", format_number(m.at, 6) + " " + tr("unit.s") + (m.text.empty() ? std::string{} : " · " + m.text), [this, at = m.at] {
+                             model_->set_cursor_a(at);
+                             if (at < model_->view_begin() || at > model_->view_end()) model_->pan(at - (model_->view_begin() + model_->view_end()) / 2);
+                         }});
+    if (items.empty()) {
+        if (ui_.notice) ui_.notice(tr("tui.signal.mark.none"));
+        return;
+    }
+    ui_.choose(tr("tui.signal.cmd.marks"), std::move(items));
+}
 
 void SignalScreen::ask_region() {
     if (!model_->data()) return;
@@ -338,6 +382,9 @@ ftxui::Element SignalScreen::wave_panel(const std::shared_ptr<const SignalData>&
     const int columns = std::max(1, width - 4 - (wave_labels_ ? 6 : 0));
     const auto cursor_a = model_->cursor_a(), cursor_b = model_->cursor_b();
     const auto selection = model_->selection();
+    std::vector<PlotMark> marks;
+    if (ui_.session)
+        for (const auto& m : ui_.session->marks(d->path)) marks.push_back({m.at, m.text});
     Elements plots;
     for (std::size_t c = 0; c < shown; ++c) {
         PlotSpec spec;
@@ -354,6 +401,7 @@ ftxui::Element SignalScreen::wave_panel(const std::shared_ptr<const SignalData>&
         spec.cursor_b = cursor_b;
         spec.playhead = head_at;
         spec.selection = selection;
+        spec.marks = marks;
         const auto channel = channel_name(c, d->samples.size());
         shown_waves_.push_back({"wave" + std::to_string(c), tr("tui.signal.wave") + (channel.empty() ? std::string{} : " · " + channel), spec,
                                 {channel.empty() ? std::string{"x"} : channel}, tr("tui.export.time_s"), ""});
@@ -706,6 +754,7 @@ bool SignalScreen::OnEvent(ftxui::Event e) {
         return true;
     }
     if (e == Event::Character('g')) return ask_region(), true;
+    if (e == Event::Character('t')) return ask_mark(std::nullopt), true;
     if (e == Event::Character('z')) {
         layout_.toggle_maximize(key_of(focus_));
         return true;
@@ -830,6 +879,8 @@ std::vector<MenuItem> SignalScreen::context_menu(int x, int y) {
          }, both},
         {tr("tui.menu.clear_selection"), "", [this] { model_->clear_selection(); }, model_->selection().has_value()},
         {tr("tui.menu.region"), "g", [this] { ask_region(); }, static_cast<bool>(ui_.put_region)},
+        {tr("tui.menu.mark_here"), "", [this, t] { ask_mark(t); }, static_cast<bool>(ui_.session)},
+        {tr("tui.signal.cmd.marks"), "", [this] { list_marks(); }, static_cast<bool>(ui_.session)},
         {tr("tui.menu.whole_signal"), "", [this] {
              model_->zoom(1e-12, 0);
              model_->zoom_amplitude(1e-12);

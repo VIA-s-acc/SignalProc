@@ -182,6 +182,7 @@ std::vector<Command> PipelineScreen::commands() {
     out.push_back({"pipeline.add_region", tr("tui.pipeline.cmd.add_region"), [this] { ask_new_variable("region "); }});
     out.push_back({"pipeline.rename_variable", tr("tui.pipeline.cmd.rename_variable"), [this] { ask_rename_variable(); }});
     out.push_back({"pipeline.region", tr("tui.pipeline.cmd.region"), [this] { ask_region(); }});
+    out.push_back({"pipeline.mark", tr("tui.pipeline.cmd.mark"), [this] { ask_mark(std::nullopt); }});
     out.push_back({"pipeline.collapse", tr("tui.pipeline.cmd.collapse"), [this] { ask_collapse(); }});
     out.push_back({"pipeline.expand", tr("tui.pipeline.cmd.expand"), [this] { expand_selected(); }});
     out.push_back({"pipeline.enter", tr("tui.pipeline.cmd.enter"), [this] { enter_selected(); }});
@@ -223,7 +224,7 @@ std::vector<Hint> PipelineScreen::hints() const {
             {"v", tr("tui.pipeline.hint.view")},          {"n", tr("tui.pipeline.hint.name")},     {"k", tr("tui.pipeline.hint.channels")},     {"S", tr("tui.pipeline.hint.sweep")},     {"D", tr("tui.pipeline.hint.duplicate")},  {"y", tr("tui.pipeline.hint.copy_probe")},  {"x", tr("tui.pipeline.hint.save_probe")},  {"P", tr("tui.pipeline.hint.python")},  {"w", tr("tui.pipeline.hint.compare")},  {"+ − E", tr("tui.pipeline.hint.digits")},     {"L", tr("tui.pipeline.hint.layout")},   {tr("tui.pipeline.key.drag"), tr("tui.pipeline.hint.connect")},
             {"c/C", tr("tui.pipeline.hint.connect_keys")}, {"m", tr("tui.pipeline.hint.mark")}, {"b", tr("tui.pipeline.hint.collapse")},
             {"u", tr("tui.pipeline.hint.expand")},         {"i", tr("tui.pipeline.hint.enter")},       {"Esc", tr("tui.pipeline.hint.leave")},
-            {tr("tui.pipeline.key.span_drag"), tr("tui.pipeline.hint.select_span")}, {"g", tr("tui.pipeline.hint.region")}};
+            {tr("tui.pipeline.key.span_drag"), tr("tui.pipeline.hint.select_span")}, {"g", tr("tui.pipeline.hint.region")}, {"t", tr("tui.pipeline.hint.mark")}};
 }
 
 const pipeline::GraphNode* PipelineScreen::selected_node() const {
@@ -771,35 +772,57 @@ std::optional<std::string> let_result(const pipeline::LetValue& v) {
 
 }  // namespace
 
-int PipelineScreen::vars_height() const { return std::clamp(static_cast<int>(model_->doc().lets.size()) + 3, 3, kVarsHeight); }
+int PipelineScreen::vars_height() const { return std::clamp(static_cast<int>(model_->doc().lets.size() + model_->doc().marks.size()) + 3, 3, kVarsHeight); }
 
 std::vector<std::string> PipelineScreen::marked_nodes() const {
     const auto& lets = model_->doc().lets;
-    if (focus_ != kVars || lets.empty()) return {};
-    auto users = model_->uses_of(lets[std::min(var_, lets.size() - 1)].name);
-    std::erase_if(users, [](const std::string& u) { return u.starts_with('$'); });
+    if (focus_ != kVars || var_ >= lets.size()) return {};
+    auto users = model_->uses_of(lets[var_].name);
+    std::erase_if(users, [](const std::string& u) { return u.starts_with('$') || u.starts_with("mark "); });
     return users;
 }
+
+namespace {
+
+std::string mark_text(const pipeline::MarkDecl& m) {
+    std::string quoted = "\"";
+    for (const char c : m.text) quoted += c == '"' ? std::string{"\\\""} : std::string(1, c);
+    return m.text.empty() ? m.at : m.at + " " + quoted + "\"";
+}
+
+}  // namespace
 
 ftxui::Element PipelineScreen::vars_panel(int width, int height) {
     using namespace ftxui;
     const auto& th = ui_.theme;
     const bool ascii = ui_.caps.glyphs == GlyphMode::ascii;
     const auto& lets = model_->doc().lets;
-    const auto title = fmt::format(fmt::runtime(tr("tui.pipeline.vars.title")), fmt::arg("n", lets.size()));
+    const auto& marks = model_->doc().marks;
+    const auto total = lets.size() + marks.size();
+    const auto title = fmt::format(fmt::runtime(tr("tui.pipeline.vars.title")), fmt::arg("n", total));
     Elements rows;
-    if (lets.empty()) {
+    if (total == 0) {
         for (const auto& line : wrap_words(tr("tui.pipeline.vars.empty"), std::max(8, width))) rows.push_back(text(line) | fg(th.dim, ui_));
         return frame_panel(kVars, vbox(std::move(rows)), {}, title);
     }
-    var_ = std::min(var_, lets.size() - 1);
+    var_ = std::min(var_, total - 1);
     const auto values = pipeline::let_values(lets);
+    const auto scope = pipeline::resolve_lets(lets);
     Elements list;
-    var_boxes_.assign(lets.size(), kNoBox);
-    for (std::size_t k = 0; k < lets.size(); ++k) {
-        auto shown = lets[k].name + " = " + lets[k].value;
-        if (const auto result = let_result(values[k]); result && !lets[k].region) shown += (ascii ? " -> " : " → ") + *result;
-        const std::string keyword = lets[k].region ? "region " : "";
+    var_boxes_.assign(total, kNoBox);
+    for (std::size_t k = 0; k < total; ++k) {
+        std::string keyword, shown;
+        if (k < lets.size()) {
+            shown = lets[k].name + " = " + lets[k].value;
+            if (const auto result = let_result(values[k]); result && !lets[k].region) shown += (ascii ? " -> " : " → ") + *result;
+            keyword = lets[k].region ? "region " : "";
+        } else {
+            const auto& m = marks[k - lets.size()];
+            keyword = "mark ";
+            shown = mark_text(m);
+            if (m.at.starts_with('$') && scope)
+                if (const auto t = pipeline::mark_seconds(m.at, *scope)) shown += (ascii ? " -> " : " → ") + format_number(*t, 6) + " " + tr("unit.s");
+        }
         auto row = hbox({text(keyword) | fg(th.dim, ui_), text(ellipsize(shown, std::max(4, width - static_cast<int>(keyword.size())), ascii)) | fg(th.fg, ui_), filler()}) |
                    reflect(var_boxes_[k]);
         if (focus_ == kVars && k == var_) row = row | bg(tint(th.bg, th.accent, 0.3), ui_);
@@ -808,10 +831,14 @@ ftxui::Element PipelineScreen::vars_panel(int width, int height) {
     const auto follow = var_ != var_follow_ ? std::optional{var_} : std::nullopt;
     var_follow_ = var_;
     rows.push_back(scrolled(std::move(list), vars_scroll_, std::max(1, height - 1), follow, ui_));
-    std::string users;
-    for (const auto& u : model_->uses_of(lets[var_].name)) users += (users.empty() ? "" : ", ") + u;
-    const auto note = users.empty() ? tr("tui.pipeline.vars.unused") : fmt::format(fmt::runtime(tr("tui.pipeline.vars.uses")), fmt::arg("nodes", users));
-    rows.push_back(text(ellipsize(lets[var_].name + ": " + note, std::max(4, width), ascii)) | fg(th.dim, ui_));
+    if (var_ < lets.size()) {
+        std::string users;
+        for (const auto& u : model_->uses_of(lets[var_].name)) users += (users.empty() ? "" : ", ") + u;
+        const auto note = users.empty() ? tr("tui.pipeline.vars.unused") : fmt::format(fmt::runtime(tr("tui.pipeline.vars.uses")), fmt::arg("nodes", users));
+        rows.push_back(text(ellipsize(lets[var_].name + ": " + note, std::max(4, width), ascii)) | fg(th.dim, ui_));
+    } else {
+        rows.push_back(text(ellipsize(tr("tui.pipeline.mark.note"), std::max(4, width), ascii)) | fg(th.dim, ui_));
+    }
     return frame_panel(kVars, vbox(std::move(rows)), {}, title);
 }
 
@@ -828,6 +855,7 @@ void PipelineScreen::ask_new_variable(std::string initial) {
     if (!ui_.ask_text) return;
     ui_.ask_text(tr("tui.pipeline.vars.add_prompt"), std::move(initial), [this](std::string line) {
         auto rest = trimmed(line);
+        if ((rest.starts_with("mark ") || rest.starts_with("mark\t")) && !trimmed(std::string_view{rest}.substr(4)).starts_with('=')) return add_mark_line(rest.substr(5));
         const bool region = (rest.starts_with("region ") || rest.starts_with("region\t")) && !trimmed(std::string_view{rest}.substr(6)).starts_with('=');
         if (region) rest = trimmed(std::string_view{rest}.substr(6));
         const auto eq = rest.find('=');
@@ -843,8 +871,47 @@ void PipelineScreen::ask_new_variable(std::string initial) {
     });
 }
 
+namespace {
+
+std::pair<std::string, std::string> split_mark(std::string_view line) {
+    const auto text = trimmed(line);
+    const auto space = text.find_first_of(" \t");
+    const auto at = text.substr(0, space);
+    auto rest = space == std::string::npos ? std::string{} : trimmed(std::string_view{text}.substr(space));
+    if (rest.size() >= 2 && rest.front() == '"' && rest.back() == '"') {
+        std::string out;
+        for (std::size_t k = 1; k + 1 < rest.size(); ++k) {
+            if (rest[k] == '\\' && k + 2 < rest.size()) ++k;
+            out += rest[k];
+        }
+        rest = std::move(out);
+    }
+    return {at, rest};
+}
+
+}  // namespace
+
+void PipelineScreen::add_mark_line(std::string_view line) {
+    const auto [at, text] = split_mark(line);
+    report(model_->add_mark(at, text));
+}
+
+void PipelineScreen::ask_mark(std::optional<double> at) {
+    if (!ui_.ask_text) return;
+    if (!at) {
+        if (probe_span_ && span_probe_ == probe_.name) at = std::min(probe_span_->first, probe_span_->second);
+        else if (const auto view = probe_zoom_.view("probe_time"); view && probe_.samples) at = (view->lo + view->hi) / 2;
+        else at = 0.0;
+    }
+    ui_.ask_text(tr("tui.pipeline.mark.prompt"), fmt::format("{:.10g}s \"\"", std::max(0.0, *at)), [this](std::string line) {
+        if (trimmed(line).empty()) return;
+        add_mark_line(line);
+    });
+}
+
 void PipelineScreen::ask_rename_variable() {
     const auto& lets = model_->doc().lets;
+    if (var_ >= lets.size()) return void(notice_ = tr("tui.pipeline.mark.rename"));
     if (lets.empty() || !ui_.ask_text) return;
     const auto name = lets[std::min(var_, lets.size() - 1)].name;
     ui_.ask_text(fmt::format(fmt::runtime(tr("tui.pipeline.vars.rename_prompt")), fmt::arg("name", name)), name,
@@ -889,6 +956,7 @@ void PipelineScreen::ask_region() {
 void PipelineScreen::sweep_variable() {
     const auto& lets = model_->doc().lets;
     if (lets.empty()) return void(notice_ = tr("tui.pipeline.vars.empty"));
+    if (var_ >= lets.size()) return void(notice_ = tr("tui.pipeline.mark.no_sweep"));
     const auto& l = lets[std::min(var_, lets.size() - 1)];
     if (l.region) return void(notice_ = fmt::format(fmt::runtime(tr("tui.pipeline.region.no_sweep")), fmt::arg("name", l.name)));
     const auto value = pipeline::let_values(lets)[std::min(var_, lets.size() - 1)].number;
@@ -901,12 +969,27 @@ void PipelineScreen::sweep_variable() {
 bool PipelineScreen::on_vars_key(const ftxui::Event& e) {
     using ftxui::Event;
     const auto& lets = model_->doc().lets;
+    const auto& marks = model_->doc().marks;
+    const auto total = lets.size() + marks.size();
     if (e == Event::Character('+')) return ask_new_variable(), true;
-    if (lets.empty()) return false;
-    var_ = std::min(var_, lets.size() - 1);
-    if (e == Event::ArrowDown) return var_ = std::min(var_ + 1, lets.size() - 1), true;
+    if (total == 0) return false;
+    var_ = std::min(var_, total - 1);
+    if (e == Event::ArrowDown) return var_ = std::min(var_ + 1, total - 1), true;
     if (e == Event::ArrowUp) return var_ = var_ > 0 ? var_ - 1 : 0, true;
     if (e == Event::Character('n')) return ask_rename_variable(), true;
+    if (var_ >= lets.size()) {
+        const auto index = var_ - lets.size();
+        if (e == Event::Return) {
+            if (ui_.ask_text)
+                ui_.ask_text(tr("tui.pipeline.mark.edit_prompt"), mark_text(marks[index]), [this, index](std::string line) {
+                    const auto [at, text] = split_mark(line);
+                    report(model_->set_mark(index, at, text));
+                });
+            return true;
+        }
+        if (e == Event::Delete) return report(model_->remove_mark(index)), true;
+        return false;
+    }
     if (e == Event::Return) {
         const auto name = lets[var_].name;
         if (ui_.ask_text)
@@ -1604,6 +1687,8 @@ ftxui::Element PipelineScreen::probe_time(int width, int rows) {
     const auto* exact = probe_.frames <= kStemFrames ? probe_signal(run, probe_.name) : nullptr;
     const auto* exact_other = compare_ && other_.frames <= kStemFrames ? probe_signal(run, *compare_) : nullptr;
     const bool overlay = compare_ && !other_.pyramids.empty();
+    std::vector<PlotMark> marks;
+    for (const auto& m : pipeline::marks_of(model_->doc())) marks.push_back({m.seconds, m.text});
     std::vector<Band> bands;
     for (const auto& r : pipeline::regions_of(model_->doc()))
         for (const auto& iv : r.intervals) bands.push_back({iv.seconds ? iv.from : iv.from / rate, iv.seconds ? iv.to : iv.to / rate, r.name});
@@ -1614,6 +1699,7 @@ ftxui::Element PipelineScreen::probe_time(int width, int rows) {
         spec.playhead = playhead();
         spec.bands = bands;
         if (span_probe_ == probe_.name) spec.selection = probe_span_;
+        spec.marks = marks;
         if (exact) {
             std::vector<double> times(exact->frames());
             for (std::size_t n = 0; n < times.size(); ++n) times[n] = static_cast<double>(n) / rate;
@@ -1972,6 +2058,7 @@ std::optional<std::string> PipelineScreen::explain_at(int x, int y) const {
 std::vector<MenuItem> PipelineScreen::context_menu(int x, int y) {
     if (probe_time_at(x, y)) {
         std::vector<MenuItem> items{{tr("tui.menu.region"), "g", [this] { ask_region(); }}};
+        items.push_back({tr("tui.menu.mark_here"), "", [this, at = *probe_time_at(x, y)] { ask_mark(at); }});
         if (probe_span_) items.push_back({tr("tui.menu.clear_selection"), "Esc", [this] { clear_span(); }});
         for (auto& item : probe_zoom_.menu(x, y, ui_)) items.push_back(std::move(item));
         return items;
@@ -2206,6 +2293,7 @@ bool PipelineScreen::OnEvent(ftxui::Event e) {
         return true;
     }
     if (e == Event::Character('g')) return ask_region(), true;
+    if (e == Event::Character('t')) return ask_mark(std::nullopt), true;
     if (e == Event::Escape && focus_ == kProbe && (probe_span_ || spanning_) && !model_->run_view().running) return clear_span(), true;
     if (e == Event::Escape && (model_->run_view().running || model_->sweep_view().running)) {
         if (ui_.jobs) model_->cancel(*ui_.jobs);

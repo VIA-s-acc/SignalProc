@@ -160,6 +160,19 @@ public:
             const auto cps = split_codepoints(ellipsize(b.label, std::max(1, next - cols->first), glyphs_ == GlyphMode::ascii));
             for (std::size_t k = 0; k < cps.size(); ++k) put(screen, x0 + cols->first + static_cast<int>(k), box_.y_min, cps[k], theme_.warn);
         }
+        for (const auto& m : spec_.marks) {
+            const double f = axis_fraction(spec_.x, m.at);
+            if (!(f >= 0 && f <= 1)) continue;
+            const int cx = x0 + column_of_value(spec_.x, m.at, pw);
+            for (int cy = 0; cy < ph; ++cy) put(screen, cx, box_.y_min + cy, glyphs_ == GlyphMode::ascii ? ":" : "┆", theme_.accent);
+            if (m.label.empty() || ph < 2) continue;
+            int next = x0 + pw;
+            for (const auto& other : spec_.marks)
+                if (const double g = axis_fraction(spec_.x, other.at); g >= 0 && g <= 1)
+                    if (const int ox = x0 + column_of_value(spec_.x, other.at, pw); ox > cx) next = std::min(next, ox);
+            const auto cps = split_codepoints(ellipsize(m.label, std::max(1, next - cx - 1), glyphs_ == GlyphMode::ascii));
+            for (std::size_t k = 0; k < cps.size(); ++k) put(screen, cx + 1 + static_cast<int>(k), box_.y_min + 1, cps[k], theme_.accent);
+        }
         cursor(screen, spec_.cursor_b, theme_.fg, x0, pw, ph);
         cursor(screen, spec_.cursor_a, theme_.accent, x0, pw, ph);
         cursor(screen, spec_.playhead, theme_.ok, x0, pw, ph);

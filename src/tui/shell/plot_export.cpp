@@ -140,6 +140,8 @@ svg::Chart to_chart(const PlotExport& p, const Theme& theme) {
     for (const auto& v : {p.spec.cursor_a, p.spec.cursor_b, p.spec.playhead})
         if (v) c.x_marks.push_back(*v);
     for (double m : p.spec.x_marks) c.x_marks.push_back(m);
+    for (const auto& b : p.spec.bands) c.bands.push_back({b.from, b.to, b.label});
+    for (const auto& m : p.spec.marks) c.marks.push_back({m.at, m.label});
     c.y_marks = p.spec.y_marks;
     return c;
 }

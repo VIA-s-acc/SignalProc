@@ -1,6 +1,7 @@
 #include "tui/data/session.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -34,6 +35,13 @@ toml::array array_of(const std::vector<std::filesystem::path>& list) {
     return out;
 }
 
+std::string mark_key(const std::filesystem::path& file) {
+    std::error_code ec;
+    auto absolute = std::filesystem::absolute(file, ec);
+    if (ec) absolute = file;
+    return utf8(absolute.lexically_normal());
+}
+
 }  // namespace
 
 std::filesystem::path session_path(const std::filesystem::path& prefs_file) { return prefs_file.parent_path() / "session.toml"; }
@@ -53,6 +61,15 @@ Session load_session(const std::filesystem::path& file) {
     if (const auto tab = table["tab"].value<std::int64_t>(); tab && *tab >= 0 && *tab < 100) s.tab = static_cast<int>(*tab);
     s.audio = paths(table, "audio");
     s.graphs = paths(table, "graphs");
+    if (const auto* list = table["marks"].as_array())
+        for (const auto& item : *list) {
+            const auto* t = item.as_table();
+            if (!t) continue;
+            const auto owner = (*t)["file"].value<std::string>();
+            const auto at = (*t)["at"].value<double>();
+            if (!owner || owner->empty() || !at || !std::isfinite(*at) || *at < 0) continue;
+            s.marks[*owner].push_back({*at, (*t)["text"].value<std::string>().value_or("")});
+        }
     return s;
 }
 
@@ -64,6 +81,10 @@ core::Result<void> save_session(const std::filesystem::path& file, const Session
     table.insert("tab", session.tab);
     table.insert("audio", array_of(session.audio));
     table.insert("graphs", array_of(session.graphs));
+    toml::array marks;
+    for (const auto& [owner, list] : session.marks)
+        for (const auto& m : list) marks.push_back(toml::table{{"file", owner}, {"at", m.at}, {"text", m.text}});
+    if (!marks.empty()) table.insert("marks", std::move(marks));
     std::ostringstream out;
     out << table << '\n';
     return io::write_file_atomic(file, out.str());
@@ -129,6 +150,20 @@ void SessionStore::set_theme(std::string name) {
 void SessionStore::set_tab(int tab) {
     std::lock_guard lock{mutex_};
     session_.tab = tab;
+    save();
+}
+
+std::vector<SessionMark> SessionStore::marks(const std::filesystem::path& file) const {
+    std::lock_guard lock{mutex_};
+    const auto it = session_.marks.find(mark_key(file));
+    return it == session_.marks.end() ? std::vector<SessionMark>{} : it->second;
+}
+
+void SessionStore::set_marks(const std::filesystem::path& file, std::vector<SessionMark> marks) {
+    std::ranges::sort(marks, {}, &SessionMark::at);
+    std::lock_guard lock{mutex_};
+    if (marks.empty()) session_.marks.erase(mark_key(file));
+    else session_.marks[mark_key(file)] = std::move(marks);
     save();
 }
 
