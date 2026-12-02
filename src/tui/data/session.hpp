@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 
 #include <cstddef>
 #include <filesystem>
@@ -51,7 +52,8 @@ private:
     void save() const;
     std::filesystem::path file_;
     mutable std::mutex mutex_;
-    Session session_;
+    mutable Session session_;
+    std::set<std::string> touched_marks_;
     bool fresh_ = true;
 };
 

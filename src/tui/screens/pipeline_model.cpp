@@ -436,6 +436,9 @@ core::Result<bool> PipelineModel::put_region(std::string_view name, std::string_
 namespace {
 
 core::Result<void> check_marks(const pipeline::PipelineDoc& doc) {
+    for (const auto& m : doc.marks)
+        if (!pipeline::mark_time_valid(m.at))
+            return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", m.at)));
     const auto scope = pipeline::resolve_lets(doc.lets);
     if (!scope) return core::make_error(core::Errc::invalid_argument, scope.error().message);
     for (const auto& m : doc.marks)

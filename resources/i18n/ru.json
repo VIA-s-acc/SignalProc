@@ -1359,7 +1359,7 @@
   "tui.pipeline.region.taken": "{name} — переменная, а не участок: выберите другое имя",
   "tui.pipeline.mark.none": "такой метки уже нет",
   "tui.pipeline.mark.note": "метка: Enter — изменить время и текст, Del — удалить; время в секундах от начала каждого щупа",
-  "tui.pipeline.mark.prompt": "метка: время и текст, например 0.42s \"начало фразы\"",
+  "tui.pipeline.mark.prompt": "метка: время и текст, например 0.42s начало фразы",
   "tui.pipeline.mark.edit_prompt": "метка (время и текст):",
   "tui.pipeline.mark.rename": "у метки нет имени: Enter меняет её время и текст",
   "tui.pipeline.mark.no_sweep": "серия перебирает переменные, а метка правится Enter",

@@ -79,3 +79,28 @@ TEST_CASE("renaming a variable renames it in marks", "[marks]") {
     REQUIRE(rename_variable(doc, "t", "click"));
     CHECK(doc.marks.front().at == "$click");
 }
+
+TEST_CASE("review 9: a node named mark still loads in v1 and v2", "[marks]") {
+    for (const auto* version : {"v1", "v2"}) {
+        INFO(version);
+        const auto doc = load_sig(std::string{"pipeline \"m\" "} + version + "\nnode x = gen(kind=sine)\nnode mark = gain(db=0)\nnode y = gain(db=0)\nx -> mark\nmark.out -> y\n");
+        INFO((doc ? std::string{} : doc.error().message));
+        REQUIRE(doc);
+        CHECK(doc->doc.marks.empty());
+        CHECK(doc->doc.edges.size() == 2);
+    }
+    REQUIRE(load_sig("pipeline \"m\" v2\nnode x = gen(kind=sine)\nnode mark = gain(db=0)\nx -> mark\nmark -> x2\nnode x2 = gain(db=0)\n"));
+}
+
+TEST_CASE("review 9: a mark without a valid time says what is wrong", "[marks]") {
+    CHECK_THAT(load_error("pipeline \"m\" v2\nmark -1s\n"), ContainsSubstring("-1s"));
+    CHECK_THAT(load_error("pipeline \"m\" v2\nmark \"text\"\n"), ContainsSubstring("0.42s"));
+}
+
+TEST_CASE("review 9: the mark time syntax is shared by the parser and the editors", "[marks]") {
+    CHECK(mark_time_valid("0.42s"));
+    CHECK(mark_time_valid("$t_hit"));
+    CHECK_FALSE(mark_time_valid("$a.5s"));
+    CHECK_FALSE(mark_time_valid("12000"));
+    CHECK_FALSE(mark_time_valid("$"));
+}

@@ -1,6 +1,7 @@
 #include "tui/widgets/plot.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -160,18 +161,33 @@ public:
             const auto cps = split_codepoints(ellipsize(b.label, std::max(1, next - cols->first), glyphs_ == GlyphMode::ascii));
             for (std::size_t k = 0; k < cps.size(); ++k) put(screen, x0 + cols->first + static_cast<int>(k), box_.y_min, cps[k], theme_.warn);
         }
+        std::vector<std::pair<int, const PlotMark*>> shown_marks;
         for (const auto& m : spec_.marks) {
             const double f = axis_fraction(spec_.x, m.at);
             if (!(f >= 0 && f <= 1)) continue;
             const int cx = x0 + column_of_value(spec_.x, m.at, pw);
             for (int cy = 0; cy < ph; ++cy) put(screen, cx, box_.y_min + cy, glyphs_ == GlyphMode::ascii ? ":" : "┆", theme_.accent);
-            if (m.label.empty() || ph < 2) continue;
+            shown_marks.emplace_back(cx, &m);
+        }
+        std::ranges::stable_sort(shown_marks, {}, &std::pair<int, const PlotMark*>::first);
+        std::array<int, 2> taken{x0 - 1, x0 - 1};
+        for (std::size_t k = 0; k < shown_marks.size(); ++k) {
+            const auto [cx, m] = shown_marks[k];
+            if (m->label.empty() || ph < 2) continue;
             int next = x0 + pw;
-            for (const auto& other : spec_.marks)
-                if (const double g = axis_fraction(spec_.x, other.at); g >= 0 && g <= 1)
-                    if (const int ox = x0 + column_of_value(spec_.x, other.at, pw); ox > cx) next = std::min(next, ox);
-            const auto cps = split_codepoints(ellipsize(m.label, std::max(1, next - cx - 1), glyphs_ == GlyphMode::ascii));
-            for (std::size_t k = 0; k < cps.size(); ++k) put(screen, cx + 1 + static_cast<int>(k), box_.y_min + 1, cps[k], theme_.accent);
+            for (std::size_t j = k + 1; j < shown_marks.size(); ++j)
+                if (shown_marks[j].first > cx) {
+                    next = shown_marks[j].first;
+                    break;
+                }
+            const int rows = ph >= 3 ? 2 : 1;
+            int row = -1;
+            for (int line = 0; line < rows && row < 0; ++line)
+                if (cx + 1 > taken[static_cast<std::size_t>(line)]) row = line;
+            if (row < 0) continue;
+            const auto cps = split_codepoints(ellipsize(m->label, std::max(1, next - cx - 1), glyphs_ == GlyphMode::ascii));
+            for (std::size_t c = 0; c < cps.size(); ++c) put(screen, cx + 1 + static_cast<int>(c), box_.y_min + 1 + row, cps[c], theme_.accent);
+            taken[static_cast<std::size_t>(row)] = cx + static_cast<int>(cps.size());
         }
         cursor(screen, spec_.cursor_b, theme_.fg, x0, pw, ph);
         cursor(screen, spec_.cursor_a, theme_.accent, x0, pw, ph);

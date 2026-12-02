@@ -785,10 +785,16 @@ std::vector<std::string> PipelineScreen::marked_nodes() const {
 namespace {
 
 std::string mark_text(const pipeline::MarkDecl& m) {
+    if (m.text.empty()) return m.at;
     std::string quoted = "\"";
-    for (const char c : m.text) quoted += c == '"' ? std::string{"\\\""} : std::string(1, c);
-    return m.text.empty() ? m.at : m.at + " " + quoted + "\"";
+    for (const char c : m.text) {
+        if (c == '"' || c == '\\') quoted += '\\';
+        quoted += c;
+    }
+    return m.at + " " + quoted + "\"";
 }
+
+std::string mark_line(const pipeline::MarkDecl& m) { return m.text.empty() ? m.at : m.at + " " + m.text; }
 
 }  // namespace
 
@@ -881,7 +887,7 @@ std::pair<std::string, std::string> split_mark(std::string_view line) {
     if (rest.size() >= 2 && rest.front() == '"' && rest.back() == '"') {
         std::string out;
         for (std::size_t k = 1; k + 1 < rest.size(); ++k) {
-            if (rest[k] == '\\' && k + 2 < rest.size()) ++k;
+            if (rest[k] == '\\' && k + 2 < rest.size() && (rest[k + 1] == '"' || rest[k + 1] == '\\')) ++k;
             out += rest[k];
         }
         rest = std::move(out);
@@ -903,7 +909,7 @@ void PipelineScreen::ask_mark(std::optional<double> at) {
         else if (const auto view = probe_zoom_.view("probe_time"); view && probe_.samples) at = (view->lo + view->hi) / 2;
         else at = 0.0;
     }
-    ui_.ask_text(tr("tui.pipeline.mark.prompt"), fmt::format("{:.10g}s \"\"", std::max(0.0, *at)), [this](std::string line) {
+    ui_.ask_text(tr("tui.pipeline.mark.prompt"), fmt::format("{:.10g}s ", std::max(0.0, *at)), [this](std::string line) {
         if (trimmed(line).empty()) return;
         add_mark_line(line);
     });
@@ -911,8 +917,9 @@ void PipelineScreen::ask_mark(std::optional<double> at) {
 
 void PipelineScreen::ask_rename_variable() {
     const auto& lets = model_->doc().lets;
+    if (lets.empty() && model_->doc().marks.empty()) return;
     if (var_ >= lets.size()) return void(notice_ = tr("tui.pipeline.mark.rename"));
-    if (lets.empty() || !ui_.ask_text) return;
+    if (!ui_.ask_text) return;
     const auto name = lets[std::min(var_, lets.size() - 1)].name;
     ui_.ask_text(fmt::format(fmt::runtime(tr("tui.pipeline.vars.rename_prompt")), fmt::arg("name", name)), name,
                  [this, name](std::string next) { report(model_->rename_variable(name, trimmed(next))); });
@@ -981,7 +988,7 @@ bool PipelineScreen::on_vars_key(const ftxui::Event& e) {
         const auto index = var_ - lets.size();
         if (e == Event::Return) {
             if (ui_.ask_text)
-                ui_.ask_text(tr("tui.pipeline.mark.edit_prompt"), mark_text(marks[index]), [this, index](std::string line) {
+                ui_.ask_text(tr("tui.pipeline.mark.edit_prompt"), mark_line(marks[index]), [this, index](std::string line) {
                     const auto [at, text] = split_mark(line);
                     report(model_->set_mark(index, at, text));
                 });

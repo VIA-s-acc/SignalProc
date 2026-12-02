@@ -122,6 +122,7 @@ void remove_edges(PipelineDoc& doc, const std::function<bool(const Edge&)>& gone
 void remove_node(PipelineDoc& doc, std::string_view id);
 core::Result<void> apply_set(PipelineDoc& doc, std::string_view assignment);
 core::Result<void> rename_variable(PipelineDoc& doc, std::string_view from, std::string_view to);
+bool mark_time_valid(std::string_view at);
 std::optional<std::string> nearest_name(std::string_view name, const std::vector<std::string>& candidates);
 
 }  // namespace signals::pipeline

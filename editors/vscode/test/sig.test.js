@@ -30,6 +30,9 @@ test('mark is a keyword with a highlighted time', () => {
   assert.ok(sig.BOUNDARY.test('mark 0.42s "onset"'));
   const mark = grammar.repository.mark;
   assert.ok(new RegExp(mark.begin).test('mark 0.42s "onset"'));
+  assert.ok(!new RegExp(mark.begin).test('mark.out -> y'));
+  assert.ok(!new RegExp(mark.begin).test('mark -> y'));
+  assert.ok(!sig.BOUNDARY.test('mark.out -> y'));
   assert.ok(grammar.patterns.some((p) => p.include === '#mark'));
   const time = mark.patterns.find((p) => p.name === 'constant.numeric.time.signals-sig');
   assert.ok(new RegExp(time.match).test('0.42s'));

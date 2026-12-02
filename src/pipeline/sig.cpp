@@ -29,7 +29,9 @@ bool directive_ahead(std::string_view word, std::string_view rest) {
     };
     spaces();
     if (word == "use") return i < rest.size() && rest[i] == '"';
-    if (word == "mark") return i < rest.size() && ((rest[i] >= '0' && rest[i] <= '9') || rest[i] == '$' || rest[i] == '.');
+    if (word == "mark")
+        return i > 0 && i < rest.size() &&
+               ((rest[i] >= '0' && rest[i] <= '9') || rest[i] == '$' || rest[i] == '.' || rest[i] == '"' || (rest[i] == '-' && (i + 1 >= rest.size() || rest[i + 1] != '>')));
     if (word != "let" && word != "region" && word != "block") return false;
     if (i == 0 || i >= rest.size() || !ident_start(rest[i])) return false;
     while (i < rest.size() && ident_char(rest[i])) ++i;
@@ -173,10 +175,9 @@ private:
                     MarkDecl mark;
                     mark.line = line;
                     const int al = line_, ac = column_;
+                    if (peek() == '"') fail(al, ac, fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", "")));
                     mark.at = bare_value();
-                    const bool variable = mark.at.size() > 1 && mark.at.front() == '$' && ident_start(mark.at[1]) &&
-                                          std::all_of(mark.at.begin() + 2, mark.at.end(), ident_char);
-                    if (!variable && !parse_seconds(mark.at)) fail(al, ac, fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", mark.at)));
+                    if (!mark_time_valid(mark.at)) fail(al, ac, fmt::format(fmt::runtime(tr("pipeline.mark.time")), fmt::arg("value", mark.at)));
                     skip(false);
                     if (peek() == '"') mark.text = string_value();
                     end_of_line();
@@ -798,6 +799,11 @@ std::optional<std::string> nearest_name(std::string_view name, const std::vector
         }
     }
     return best;
+}
+
+bool mark_time_valid(std::string_view at) {
+    if (at.size() > 1 && at.front() == '$') return ident_start(at[1]) && std::all_of(at.begin() + 2, at.end(), ident_char);
+    return parse_seconds(at).has_value();
 }
 
 core::Result<void> rename_variable(PipelineDoc& doc, std::string_view from, std::string_view to) {

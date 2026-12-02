@@ -162,13 +162,20 @@ std::vector<SessionMark> SessionStore::marks(const std::filesystem::path& file) 
 void SessionStore::set_marks(const std::filesystem::path& file, std::vector<SessionMark> marks) {
     std::ranges::sort(marks, {}, &SessionMark::at);
     std::lock_guard lock{mutex_};
-    if (marks.empty()) session_.marks.erase(mark_key(file));
-    else session_.marks[mark_key(file)] = std::move(marks);
+    const auto key = mark_key(file);
+    touched_marks_.insert(key);
+    if (marks.empty()) session_.marks.erase(key);
+    else session_.marks[key] = std::move(marks);
     save();
 }
 
 void SessionStore::save() const {
-    if (!file_.empty()) (void)save_session(file_, session_);
+    if (file_.empty()) return;
+    const auto disk = load_session(file_);
+    std::erase_if(session_.marks, [&](const auto& entry) { return !touched_marks_.contains(entry.first) && !disk.marks.contains(entry.first); });
+    for (const auto& [key, list] : disk.marks)
+        if (!touched_marks_.contains(key)) session_.marks[key] = list;
+    (void)save_session(file_, session_);
 }
 
 }  // namespace signals::tui

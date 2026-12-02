@@ -686,7 +686,7 @@
   "tui.pipeline.region.taken": "{name} is a variable, not a region: choose another name",
   "tui.pipeline.mark.none": "that mark is gone",
   "tui.pipeline.mark.note": "mark: Enter edits its time and text, Del removes it; the time counts in seconds from the start of each probe",
-  "tui.pipeline.mark.prompt": "mark: time and text, for example 0.42s \"phrase starts\"",
+  "tui.pipeline.mark.prompt": "mark: time and text, for example 0.42s phrase starts",
   "tui.pipeline.mark.edit_prompt": "mark (time and text):",
   "tui.pipeline.mark.rename": "a mark has no name: Enter changes its time and text",
   "tui.pipeline.mark.no_sweep": "a sweep goes over variables; a mark is edited with Enter",

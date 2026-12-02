@@ -9,6 +9,8 @@
 #include <vector>
 
 #include <ftxui/component/event.hpp>
+#include <ftxui/dom/node.hpp>
+#include <ftxui/screen/screen.hpp>
 
 #include "i18n/i18n.hpp"
 #include "support/paths.hpp"
@@ -21,6 +23,7 @@
 #include "tui/shell/plot_export.hpp"
 #include "svg/svg.hpp"
 #include "tui/ui_fixture.hpp"
+#include "tui/widgets/plot.hpp"
 #include "tui/widgets/text_util.hpp"
 
 using namespace signals::tui;
@@ -115,7 +118,7 @@ TEST_CASE("t on the probe asks for a mark line and writes it into the graph", "[
     f.focus(PipelineScreen::kProbe);
     f.answer = "0.8s \"удар\"";
     f.h.send(ftxui::Event::Character('t'));
-    CHECK(f.prefill.ends_with("s \"\""));
+    CHECK(f.prefill.ends_with("s "));
     REQUIRE(f.model->doc().marks.size() == 4);
     CHECK(f.model->doc().marks.back().at == "0.8s");
     CHECK(f.model->doc().marks.back().text == "удар");
@@ -132,7 +135,7 @@ TEST_CASE("the variables panel lists marks, edits one with Enter and removes one
     f.h.send(ftxui::Event::ArrowDown);
     f.answer = "0.25s \"onset\"";
     f.h.send(ftxui::Event::Return);
-    CHECK(f.prefill == "0.2s \"onset\"");
+    CHECK(f.prefill == "0.2s onset");
     CHECK(f.model->doc().marks.front().at == "0.25s");
     f.h.send(ftxui::Event::Delete);
     REQUIRE(f.model->doc().marks.size() == 2);
@@ -195,4 +198,101 @@ TEST_CASE("an exported time plot keeps its marks and regions, the csv does not",
     CHECK_THAT(svg, ContainsSubstring("hit"));
     CHECK_THAT(svg, !ContainsSubstring("late"));
     CHECK_THAT(signals::svg::to_csv(chart), !ContainsSubstring("hit"));
+}
+
+TEST_CASE("review 9: typing after the t prompt gives the text without stray quotes", "[tui-marks]") {
+    PipelineFixture f;
+    f.focus(PipelineScreen::kProbe);
+    f.ui->ask_text = [&](std::string, std::string initial, std::function<void(std::string)> done) {
+        f.prefill = initial;
+        done(initial + "onset 2");
+    };
+    f.h.send(ftxui::Event::Character('t'));
+    CHECK(f.prefill.ends_with("s "));
+    REQUIRE(f.model->doc().marks.size() == 4);
+    CHECK(f.model->doc().marks.back().text == "onset 2");
+}
+
+TEST_CASE("review 9: editing a mark keeps backslashes and quotes", "[tui-marks]") {
+    PipelineFixture f;
+    REQUIRE(f.model->load_text("slash", "pipeline \"m\" v2\nmark 0.5s \"C:\\\\take \\\"one\\\"\"\nnode x = gen(kind=sine, duration=1)\nprobe x\n"));
+    REQUIRE(f.model->doc().marks.front().text == "C:\\take \"one\"");
+    f.h.frame();
+    f.focus(PipelineScreen::kVars);
+    f.ui->ask_text = [&](std::string, std::string initial, std::function<void(std::string)> done) { done(initial); };
+    f.h.send(ftxui::Event::Return);
+    CHECK(f.model->doc().marks.front().text == "C:\\take \"one\"");
+}
+
+TEST_CASE("review 9: a mark time the parser refuses is refused in the editor too", "[tui-marks]") {
+    PipelineModel m;
+    REQUIRE(m.load_text("a", "pipeline \"m\" v2\nlet a = 0\nnode x = gen(kind=sine)\n"));
+    CHECK_FALSE(m.add_mark("$a.5s", ""));
+    CHECK_FALSE(m.add_mark("$a", ""));
+    REQUIRE(m.add_mark("0.5s", "ok"));
+    CHECK_FALSE(m.set_mark(0, "$a.5s", "ok"));
+}
+
+TEST_CASE("review 9: t on the signal edits the mark nearest to cursor A", "[tui-marks]") {
+    JobRunner jobs{[] {}, 0ms, true};
+    auto ui = signals::test::make_ui(150, 44);
+    ui->jobs = &jobs;
+    const auto file = signals::test::temp_path("marks-nearest.toml");
+    std::filesystem::remove(file);
+    ui->session = std::make_shared<SessionStore>(file);
+    auto signal = std::make_shared<SignalModel>();
+    signal->open(signals::test::sample("test.wav"), jobs);
+    auto screen = std::make_shared<SignalScreen>(*ui, signal);
+    signals::test::Harness h{screen, 150, 41};
+    ui->ask_text = [&](std::string, std::string, std::function<void(std::string)> done) { done(""); };
+    h.frame();
+    ui->session->set_marks(signal->data()->path, {{0.999, "a"}, {1.0, "b"}});
+    signal->set_cursor_a(1.0);
+    h.send(ftxui::Event::Character('t'));
+    const auto left = ui->session->marks(signal->data()->path);
+    REQUIRE(left.size() == 1);
+    CHECK(left.front().text == "a");
+}
+
+TEST_CASE("review 9: labels of marks in one column do not overwrite each other", "[tui-marks]") {
+    PlotSpec spec;
+    spec.x = {0, 100};
+    spec.y = {-1, 1};
+    spec.labels = false;
+    spec.marks = {{50, "start"}, {50.1, "end"}};
+    auto screen = ftxui::Screen::Create(ftxui::Dimension::Fixed(40), ftxui::Dimension::Fixed(8));
+    ftxui::Render(screen, plot(spec, signals::tui::builtin_theme("dark"), ColorDepth::truecolor, GlyphMode::unicode));
+    const auto text = screen.ToString();
+    CHECK_THAT(text, ContainsSubstring("start"));
+    CHECK_THAT(text, ContainsSubstring("end"));
+}
+
+TEST_CASE("review 9: marks set in one window survive another window saving its session", "[tui-marks]") {
+    const auto file = signals::test::temp_path("marks-two.toml");
+    std::filesystem::remove(file);
+    SessionStore first{file};
+    SessionStore second{file};
+    first.set_marks("/tmp/talk.wav", {{0.5, "one"}});
+    second.set_tab(3);
+    second.set_marks("/tmp/other.wav", {{1.0, "two"}});
+    SessionStore again{file};
+    CHECK(again.marks("/tmp/talk.wav").size() == 1);
+    CHECK(again.marks("/tmp/other.wav").size() == 1);
+    first.set_marks("/tmp/talk.wav", {});
+    second.set_tab(4);
+    CHECK(SessionStore{file}.marks("/tmp/talk.wav").empty());
+}
+
+TEST_CASE("review 9: rename on a graph without variables stays quiet", "[tui-marks]") {
+    JobRunner jobs{[] {}, 0ms, true};
+    auto ui = signals::test::make_ui(150, 44);
+    ui->jobs = &jobs;
+    auto model = std::make_shared<PipelineModel>();
+    REQUIRE(model->load_text("bare", "pipeline \"b\" v2\nnode x = gen(kind=sine)\n"));
+    auto screen = std::make_shared<PipelineScreen>(*ui, model);
+    signals::test::Harness h{screen, 150, 41};
+    h.frame();
+    for (auto& c : screen->commands())
+        if (c.id == "pipeline.rename_variable") c.run();
+    CHECK(screen->notice().empty());
 }
