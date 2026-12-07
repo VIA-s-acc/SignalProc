@@ -27,6 +27,8 @@ While a task is current, its line is shown above the hint row on every tab: the 
 
 Book sections that have tasks end with a "Tasks:" line linking to them.
 
+The tab shows the built-in course or your own one ({#learn-course}). The palette command "Open a course…" or `signals tui --course folder` opens your own course; its title then stands above the list. The course is remembered in the session and opens on the next start; "Back to the built-in course" in the palette returns the built-in one. The task line, `F2` and `F3` work with your course the same way, and its books from `books` appear in the tutorial ({#books}).
+
 ### Taking the path from the command line {#learn-use}
 
 The chapters and tasks with the solved ones marked:
@@ -87,7 +89,7 @@ One check is limited to 30 seconds; a graph that is too heavy gives an error ins
 
 ### Progress, variants and the report {#learn-progress}
 
-Progress lives in `learn.toml` in the settings folder ({#settings-dir}): the name, the variant number and, for every task, its state, the number of attempts and hints, the solve time and the last answer. A solved graph is copied to `learn/<number>.sig` next to it, and the interface keeps the work graph in `learn/work/v<variant>/<number>.sig`: every variant has its own start graph. If the progress file is damaged, the program keeps it as `learn.toml.bak` and starts over instead of failing.
+Progress lives in `learn.toml` in the settings folder ({#settings-dir}): the name, the variant number and, for every task, its state, the number of attempts and hints, the solve time and the last answer. A solved graph is copied to `learn/<number>.sig` next to it, and the interface keeps the work graph in `learn/work/v<variant>/<number>.sig`: every variant has its own start graph. If the progress file is damaged, the program keeps it as `learn.toml.bak` and starts over instead of failing. The progress of your own course is kept apart — in `learn/courses/<id>/` of the same folder, with the same files — so the task numbers of two courses never mix.
 
 Every student has a **variant** — a number from 1 to 999. The numbers in the tasks depend on it: the signal, the filter, the frequencies. The same task with the same variant gives the same numbers on any machine.
 
@@ -108,7 +110,7 @@ The report states the variant each task was solved under, so the teacher can che
 A course is a folder of chapters, and a chapter is a folder of tasks. Numbers come from the `NN-` prefixes: the folder `04-haar/03-build-bank` is task 4.3.
 
 ```
-course.toml              title, title_en
+course.toml              id, title, title_en, books = [book folders]
 04-haar/
   chapter.toml           title, title_en, theory = [book sections]
   03-build-bank/
@@ -152,7 +154,9 @@ when = "err <= 1e-12"
 through = { from = "x", to = "sum", block = "downsample" }
 ```
 
-Use your course with `--course folder` on any `signals learn` command.
+Use your course with `--course folder` on any `signals learn` command and on `signals tui`, and in the interface with "Open a course…".
+
+`id` in `course.toml` names the course's progress folder; without it the course folder name is used. `books = ["book"]` lists own books the course carries ({#books}): the path is relative to the course folder, and a folder with `book.toml` inside the course is not taken for a chapter, tasks name their sections `book:section`, for example `theory = ["dsp2:windows"]`, and the text uses `{#dsp2:windows}`. `--book folder` on `signals learn` opens one more book for this run.
 
 ### Measures and goals {#learn-measures}
 
@@ -223,7 +227,7 @@ For every task and variants 1…N the command checks that:
 - every file in `cheats/` fails;
 - `verify` is true;
 - `ru.md` and `en.md` have the same number of hints;
-- every book section and every placeholder resolves.
+- every book section and every placeholder resolves, including links from chapters and tasks to sections of own books; a book in `books` that does not exist is an error too.
 
 Warnings do not fail the check: task graphs in an old `.sig` format and old names of blocks, parameters and fields in `task.toml` (section «What changed in v2» of the format appendix). Such a course works: the old names are replaced in memory when it loads. `signals migrate --write course-folder` rewrites both the graphs and `task.toml` — only the names change, comments and the rest of the text stay; a copy `task.v1.toml` is kept next to it.
 

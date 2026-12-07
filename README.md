@@ -181,9 +181,10 @@ Messages are in English or Russian: `--lang ru` anywhere in a command, or `SIGNA
 | `signals migrate <path…>` | migrate `.sig` files of an older format: show the changes, `--write`, `--check` for CI |
 | `signals blocks`, `signals explain <block>` | the pipeline block reference, one block in detail with its Python form; `--json` |
 | `signals learn …` | the learning path: `list`, `show`, `start`, `check`, `hint`, `solution`, `variant`, `report`, `lint` |
+| `signals book …` | own books for the tutorial: `lint`, `list`, `show` |
 | `signals completions bash\|zsh\|fish` | the completion script for a shell |
 | `signals man` | the man page in roff |
-| `signals tui [file]` | the interface; `signals` with no arguments in a terminal does the same |
+| `signals tui [file]` | the interface; `--course`, `--book`; `signals` with no arguments in a terminal does the same |
 
 ## Pipelines
 
@@ -233,7 +234,7 @@ signals learn check 1.1 --answer "2 -3 0 7 1 -4"
 signals learn report -o report.md
 ```
 
-A course of your own uses the same files as the built-in one and is checked with `signals learn lint --course folder`. Details are in [docs/user/learn.en.md](docs/user/learn.en.md).
+A course of your own uses the same files as the built-in one, is checked with `signals learn lint --course folder` and opens in the interface with `signals tui --course folder`. Details are in [docs/user/learn.en.md](docs/user/learn.en.md). Lecture notes or a course handbook become an own book in the tutorial, next to the built-in one: [docs/user/books.en.md](docs/user/books.en.md).
 
 ## Documentation
 
@@ -244,6 +245,7 @@ A course of your own uses the same files as the built-in one and is checked with
 | [docs/user/blocks.en.md](docs/user/blocks.en.md) | the pipeline block reference, generated from the registry |
 | [docs/user/sig-format.en.md](docs/user/sig-format.en.md) | the `.sig` pipeline file format |
 | [docs/user/learn.en.md](docs/user/learn.en.md) | the learning path: tasks, variants, report, your own course |
+| [docs/user/books.en.md](docs/user/books.en.md) | own books in the tutorial: the folder, links, `signals book` |
 | [docs/user/python.en.md](docs/user/python.en.md) | `.npy` and `.npz`, the script and the notebook from a graph, the check and its tolerances |
 | [docs/user/config.en.md](docs/user/config.en.md) | the settings folder, program files, environment variables |
 | [examples/prak1](examples/prak1) | a sample lab: a notebook and the same tasks done in Signals (in Russian) |

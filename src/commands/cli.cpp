@@ -183,6 +183,8 @@ struct CliBindings {
     bool design_json = false;
     std::string tui_file;
     std::string tui_theme;
+    std::string tui_course;
+    std::vector<std::string> tui_books;
     std::string completions_shell;
     Commands commands;
     CLI::App* man = nullptr;
@@ -211,11 +213,14 @@ void build_cli(CLI::App& app, CliBindings& b) {
     b.tui = app.add_subcommand("tui", tr("cli.tui.description"));
     b.tui->add_option("file", b.tui_file, tr("cli.tui.file"));
     b.tui->add_option("--theme", b.tui_theme, tr("cli.tui.theme"))->check(CLI::IsMember({"dark", "light"}));
+    b.tui->add_option("--course", b.tui_course, tr("cli.tui.course"));
+    b.tui->add_option("--book", b.tui_books, tr("cli.book.extra"))->allow_extra_args(false);
     add_audio_commands(app, b.commands);
     add_analysis_commands(app, *filter, b.commands);
     add_pipeline_commands(app, b.commands);
     add_learn_commands(app, b.commands);
     add_migrate_commands(app, b.commands);
+    add_book_commands(app, b.commands);
     b.completions = app.add_subcommand("completions", tr("cli.completions.description"));
     b.completions->add_option("shell", b.completions_shell, tr("cli.completions.shell"))->required()->check(CLI::IsMember({"bash", "zsh", "fish"}));
     b.man = app.add_subcommand("man", tr("cli.man.command"));
@@ -257,6 +262,8 @@ int run_cli_unguarded(std::span<const std::string_view> args, std::ostream& out,
     if (b.tui->parsed()) {
         if (!tui_request) return report_error(err, {core::Errc::invalid_argument, tr("tui.unavailable")});
         *tui_request = TuiRequest{b.tui_file.empty() ? std::nullopt : std::optional<std::filesystem::path>{b.tui_file}, b.tui_theme, std::nullopt};
+        for (const auto& book : b.tui_books) (*tui_request)->books.emplace_back(book);
+        if (!b.tui_course.empty()) (*tui_request)->course = std::filesystem::path{b.tui_course};
         return 0;
     }
     if (b.completions->parsed()) {

@@ -8,6 +8,8 @@ signals_embed_text(${PROJECT_SOURCE_DIR}/docs/user/config.md ${CMAKE_CURRENT_BIN
 signals_embed_text(${PROJECT_SOURCE_DIR}/docs/user/config.en.md ${CMAKE_CURRENT_BINARY_DIR}/settings_doc_en.cpp kSignalsSettingsEn)
 signals_embed_text(${PROJECT_SOURCE_DIR}/docs/user/learn.md ${CMAKE_CURRENT_BINARY_DIR}/learn_doc.cpp kSignalsLearn)
 signals_embed_text(${PROJECT_SOURCE_DIR}/docs/user/learn.en.md ${CMAKE_CURRENT_BINARY_DIR}/learn_doc_en.cpp kSignalsLearnEn)
+signals_embed_text(${PROJECT_SOURCE_DIR}/docs/user/books.md ${CMAKE_CURRENT_BINARY_DIR}/books_doc.cpp kSignalsBooks)
+signals_embed_text(${PROJECT_SOURCE_DIR}/docs/user/books.en.md ${CMAKE_CURRENT_BINARY_DIR}/books_doc_en.cpp kSignalsBooksEn)
 signals_embed_dir(${PROJECT_SOURCE_DIR}/resources/theory/en/blocks "*.md" ${CMAKE_CURRENT_BINARY_DIR}/theory_cards_en.cpp kSignalsTheoryCardsEn)
 
 file(GLOB card_files CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/resources/theory/blocks/*.md)
@@ -25,6 +27,7 @@ signals_embed_sources(${PROJECT_SOURCE_DIR} "${card_sources}" ${CMAKE_CURRENT_BI
 
 add_library(signals_theory STATIC
   sections.cpp
+  books.cpp
   latex.cpp
   math_layout.cpp
   markdown.cpp
@@ -44,6 +47,8 @@ add_library(signals_theory STATIC
   ${CMAKE_CURRENT_BINARY_DIR}/settings_doc_en.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/learn_doc.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/learn_doc_en.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/books_doc.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/books_doc_en.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/theory_cards_en.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/card_sources.cpp
 )

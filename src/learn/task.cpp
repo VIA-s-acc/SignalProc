@@ -241,10 +241,10 @@ std::string Chapter::title() const { return language() == Language::en && !title
 
 std::string Course::title() const { return language() == Language::en && !title_en.empty() ? title_en : title_ru; }
 
-const Task* Course::find(std::string_view id) const {
+const Task* Course::find(std::string_view task_id) const {
     for (const auto& c : chapters)
         for (const auto& t : c.tasks)
-            if (t.id == id) return &t;
+            if (t.id == task_id) return &t;
     return nullptr;
 }
 
@@ -258,6 +258,10 @@ core::Result<Course> load_course(const FileMap& files) {
     auto root = parse_toml(files, "course.toml");
     if (!root) return std::unexpected{root.error()};
     Course course;
+    course.id = (*root)["id"].value_or(std::string{});
+    if (!course.id.empty() && (course.id == "." || course.id == ".." || course.id.find_first_of("/\\:") != std::string::npos))
+        return fail_file("course.toml", fmt::format(fmt::runtime(tr("learn.error.course_id")), fmt::arg("id", course.id)));
+    course.books = strings(*root, "books");
     course.title_ru = (*root)["title"].value_or(std::string{});
     course.title_en = (*root)["title_en"].value_or(std::string{});
     std::map<int, std::string> chapter_dirs;
@@ -304,6 +308,11 @@ core::Result<FileMap> read_course_dir(const std::filesystem::path& dir) {
     if (!std::filesystem::is_directory(dir, ec)) return fail_file(dir.string(), missing(dir.string()));
     FileMap files;
     for (auto it = std::filesystem::recursive_directory_iterator{dir, ec}; !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
+        std::error_code probe;
+        if (it->is_directory(probe) && std::filesystem::exists(it->path() / "book.toml", probe)) {
+            it.disable_recursion_pending();
+            continue;
+        }
         if (!it->is_regular_file()) continue;
         const auto ext = it->path().extension().string();
         if (ext != ".toml" && ext != ".md" && ext != ".sig") continue;
@@ -329,6 +338,24 @@ const Course& builtin_course() {
         return std::move(*c);
     }();
     return course;
+}
+
+std::string course_id(const Course& c, const std::filesystem::path& dir) {
+    if (!c.id.empty()) return c.id;
+    std::error_code ec;
+    auto full = std::filesystem::absolute(dir, ec);
+    if (ec) full = dir;
+    full = full.lexically_normal();
+    auto name = full.filename();
+    if (name.empty()) name = full.parent_path().filename();
+    const auto u = name.generic_u8string();
+    return {reinterpret_cast<const char*>(u.data()), u.size()};
+}
+
+std::vector<std::filesystem::path> course_book_dirs(const Course& c, const std::filesystem::path& dir) {
+    std::vector<std::filesystem::path> out;
+    for (const auto& b : c.books) out.push_back((dir / std::filesystem::path{std::u8string{b.begin(), b.end()}}).lexically_normal());
+    return out;
 }
 
 std::vector<const Task*> tasks_for_section(const Course& c, std::string_view section_id) {

@@ -17,6 +17,8 @@
 #include "tui/monitor/monitor.hpp"
 #include "learn/task.hpp"
 #include "tui/data/learn_state.hpp"
+#include "tui/data/library.hpp"
+#include "theory/books.hpp"
 #include "tui/data/session.hpp"
 #include "pipeline/user_blocks.hpp"
 #include "tui/data/user_filters.hpp"
@@ -31,7 +33,7 @@ void load_user_wavelets() {
     install_user_wavelets();
 }
 
-int run(std::optional<std::filesystem::path> file, std::string_view theme, std::optional<Language> language) {
+int run(std::optional<std::filesystem::path> file, std::string_view theme, std::optional<Language> language, Launch start) {
     const auto env = process_env();
     const auto prefs = load_prefs(prefs_path(env));
     if (!language)
@@ -51,6 +53,7 @@ int run(std::optional<std::filesystem::path> file, std::string_view theme, std::
     };
     ui.user_filters = user_filters_dir(env);
     ui.user_blocks = pipeline::user_blocks_dir(env).value_or(std::filesystem::path{"signals-blocks"});
+    ui.user_books = theory::user_books_dir(env).value_or(std::filesystem::path{});
     ui.repo_root = SIGNALS_SOURCE_DIR;
     ui.editor = prefs && prefs->editor ? *prefs->editor : std::string{};
     ui.open_in_editor = [&app, &ui, env](std::filesystem::path path) {
@@ -85,6 +88,17 @@ int run(std::optional<std::filesystem::path> file, std::string_view theme, std::
     ui.first_run_start = !file && session->fresh();
     ui.warn = [signal = models.signal](std::string line) { signal->add_log(std::move(line), LogLine::warn); };
     ui.open_file = [&ui, signal = models.signal, &jobs](const std::filesystem::path& path) { open_audio(ui, *signal, jobs, path); };
+    ui.learn = models.learn;
+    for (const auto& line : restore_books(ui, start.books)) ui.warn(line);
+    if (const auto course = start.course ? *start.course : session->course(); !course.empty()) {
+        auto opened = open_course_dir(ui, course, false);
+        if (!opened) {
+            ui.warn(fmt::format(fmt::runtime(tr("tui.course.failed")), fmt::arg("error", opened.error().message)));
+            if (!start.course) session->set_course({});
+        } else {
+            for (const auto& line : *opened) ui.warn(line);
+        }
+    }
     models.signal->set_on_loaded([session](const std::filesystem::path& path) { session->remember(RecentKind::audio, path); });
     ui.open_graph = [&ui, pipeline = models.pipeline](const std::filesystem::path& path) {
         if (auto ok = pipeline->load(path); !ok) {

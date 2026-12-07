@@ -10,9 +10,9 @@
 
 using namespace signals::theory;
 
-TEST_CASE("the theory book splits into 149 sections", "[theory][sections]") {
+TEST_CASE("the theory book splits into its sections", "[theory][sections]") {
     const auto& s = sections();
-    CHECK(s.size() == 166);
+    CHECK(s.size() == 172);
     const auto* dwt = find_section("dwt-mallat");
     REQUIRE(dwt);
     CHECK(dwt->number == "11.1");

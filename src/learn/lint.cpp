@@ -114,11 +114,14 @@ std::vector<LintIssue> lint_task(const Task& t, std::span<const int> variants) {
 
 std::vector<LintIssue> lint_course(const Course& c, std::span<const int> variants) {
     std::vector<LintIssue> out;
-    for (const auto& ch : c.chapters)
+    for (const auto& ch : c.chapters) {
+        for (const auto& id : ch.theory)
+            if (!theory::find_section(id) && !theory::find_card(id)) out.push_back({ch.path, say("learn.lint.no_section", fmt::arg("id", id))});
         for (const auto& t : ch.tasks) {
             auto issues = lint_task(t, variants);
             out.insert(out.end(), issues.begin(), issues.end());
         }
+    }
     return out;
 }
 

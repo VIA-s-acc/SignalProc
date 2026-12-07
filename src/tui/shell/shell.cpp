@@ -16,6 +16,7 @@
 #include "i18n/i18n.hpp"
 #include "tui/monitor/resources_panel.hpp"
 #include "tui/shell/overlays.hpp"
+#include "tui/data/library.hpp"
 #include "tui/shell/palette.hpp"
 #include "tui/shell/plot_export.hpp"
 #include "tui/shell/panel.hpp"
@@ -457,6 +458,8 @@ private:
             out.push_back({"learn.open", tr("tui.cmd.learn_open"), [this] { navigate("learn", {}); }});
             out.push_back({"learn.check.any", tr("tui.cmd.learn_check"), [this] { learn_check(); }});
             out.push_back({"learn.hint.any", tr("tui.cmd.learn_hint"), [this] { learn_hint(); }});
+            out.push_back({"learn.course.open", tr("tui.cmd.course_open"), [this] { ask_open_course(ui_); }});
+            if (!ui_.learn->course_id().empty()) out.push_back({"learn.course.builtin", tr("tui.cmd.course_builtin"), [this] { open_builtin_course(ui_); }});
         }
         if (ui_.session) {
             out.push_back({"file.recent", tr("tui.cmd.recent"), [this] { choose_recent(); }});
@@ -505,6 +508,7 @@ private:
         out.push_back({"help", tr("tui.cmd.help"), [this] { help_open_ = true; help_filter_.clear(); }});
         out.push_back({"quit", tr("tui.cmd.quit"), [this] { if (on_quit_) on_quit_(); }});
         out.push_back({"theory.focus", tr("tui.cmd.theory_focus"), [this] { open_theory_for_focus(); }});
+        out.push_back({"book.open", tr("tui.cmd.book_open"), [this] { ask_open_book(ui_); }});
         return out;
     }
 

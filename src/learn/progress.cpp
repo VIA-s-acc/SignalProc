@@ -57,6 +57,11 @@ Progress parse_progress(const toml::table& t) {
 
 }  // namespace
 
+std::filesystem::path course_data_dir(const std::filesystem::path& config_dir, std::string_view course_id) {
+    if (course_id.empty()) return config_dir;
+    return config_dir / "learn" / "courses" / std::filesystem::path{std::u8string{course_id.begin(), course_id.end()}};
+}
+
 std::filesystem::path progress_path(const std::filesystem::path& config_dir) { return config_dir / "learn.toml"; }
 
 std::filesystem::path work_path(const std::filesystem::path& config_dir, std::string_view id, int variant) {

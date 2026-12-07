@@ -59,6 +59,7 @@ private:
     };
 
     const learn::Task* task() const;
+    void sync_course();
     std::vector<Row> rows() const;
     void move(int delta);
     void start();
@@ -84,6 +85,7 @@ private:
     Panel focus_ = list_panel;
     std::optional<Panel> maximized_;
     std::string cursor_;
+    std::size_t seen_generation_ = 0;
     Scroll list_scroll_;
     std::array<int, panel_count> scroll_{};
     std::array<int, panel_count> doc_height_{};

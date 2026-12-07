@@ -20,6 +20,7 @@
 #include "learn/progress.hpp"
 #include "learn/report.hpp"
 #include "learn/task.hpp"
+#include "theory/books.hpp"
 
 namespace signals::cli {
 
@@ -63,6 +64,7 @@ public:
     explicit LearnCommand(CLI::App& app) : root_{app.add_subcommand("learn", tr("cli.learn.description"))} {
         root_->require_subcommand(0, 1);
         root_->add_option("--course", course_dir_, tr("cli.learn.course"));
+        root_->add_option("--book", books_, tr("cli.book.extra"))->allow_extra_args(false);
         root_->add_option("--progress", progress_file_, tr("cli.learn.progress"));
         root_->add_option("--variant", variant_once_, tr("cli.learn.variant_once"))->check(CLI::Range(1, 999));
         const auto child = [&](const char* name, const char* help) {
@@ -100,7 +102,9 @@ public:
     bool parsed() const override { return root_->parsed(); }
 
     int run(std::ostream& out, std::ostream& err) override {
+        const theory::BooksScope scope;
         if (!load_course(err)) return 1;
+        load_books(err);
         if (lint_->parsed()) return lint(out);
         const auto file = progress_path_now();
         auto loaded = load_progress(file);
@@ -145,10 +149,24 @@ private:
         return true;
     }
 
+    void load_books(std::ostream& err) {
+        for (const auto& e : theory::register_user_books(io::process_env())) err << e << '\n';
+        std::vector<std::filesystem::path> dirs;
+        for (const auto& b : books_) dirs.emplace_back(std::u8string{b.begin(), b.end()});
+        if (own_course_) {
+            const auto own = course_book_dirs(*own_course_, std::filesystem::path{std::u8string{course_dir_.begin(), course_dir_.end()}});
+            dirs.insert(dirs.end(), own.begin(), own.end());
+        }
+        book_errors_ = theory::register_book_dirs(dirs);
+        if (!lint_->parsed())
+            for (const auto& e : book_errors_) err << e << '\n';
+    }
+
     std::filesystem::path progress_path_now() const {
         if (!progress_file_.empty()) return progress_file_;
         const auto dir = io::config_dir(io::process_env()).value_or(std::filesystem::path{"."} / ".config" / "signals");
-        return learn::progress_path(dir);
+        if (!own_course_) return learn::progress_path(dir);
+        return learn::progress_path(learn::course_data_dir(dir, course_id(*own_course_, std::filesystem::path{std::u8string{course_dir_.begin(), course_dir_.end()}})));
     }
 
     std::filesystem::path config_dir() const { return progress_path_now().parent_path(); }
@@ -374,7 +392,8 @@ private:
         std::vector<int> variants;
         for (int v = 1; v <= lint_variants_; ++v) variants.push_back(v);
         const auto issues = lint_course(*course_, variants);
-        std::size_t errors = 0;
+        std::size_t errors = book_errors_.size();
+        for (const auto& e : book_errors_) out << e << "\n";
         for (const auto& i : issues) {
             out << i.task << ": " << (i.warning ? say("learn.lint.warning") + ": " : std::string{}) << i.message << "\n";
             errors += !i.warning;
@@ -386,6 +405,7 @@ private:
     CLI::App* root_;
     CLI::App *list_, *show_, *start_, *check_, *hint_, *solution_, *variant_, *report_, *lint_;
     std::string course_dir_, progress_file_, id_, output_, file_, answer_, student_;
+    std::vector<std::string> books_, book_errors_;
     std::optional<int> variant_once_, variant_set_;
     int lint_variants_ = 3;
     bool json_ = false, yes_ = false;

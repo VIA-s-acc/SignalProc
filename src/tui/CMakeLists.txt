@@ -25,6 +25,7 @@ add_library(signals_tui STATIC
   data/user_filters.cpp
   data/session.cpp
   data/learn_state.cpp
+  data/library.cpp
   jobs/jobs.cpp
   monitor/sampler_common.cpp
   monitor/monitor.cpp

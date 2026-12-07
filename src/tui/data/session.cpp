@@ -35,6 +35,15 @@ toml::array array_of(const std::vector<std::filesystem::path>& list) {
     return out;
 }
 
+std::filesystem::path absolute_dir(const std::filesystem::path& dir) {
+    std::error_code ec;
+    auto out = std::filesystem::absolute(dir, ec);
+    if (ec) out = dir;
+    out = out.lexically_normal();
+    if (!out.has_filename() && out.has_parent_path()) out = out.parent_path();
+    return out;
+}
+
 std::string mark_key(const std::filesystem::path& file) {
     std::error_code ec;
     auto absolute = std::filesystem::absolute(file, ec);
@@ -61,6 +70,10 @@ Session load_session(const std::filesystem::path& file) {
     if (const auto tab = table["tab"].value<std::int64_t>(); tab && *tab >= 0 && *tab < 100) s.tab = static_cast<int>(*tab);
     s.audio = paths(table, "audio");
     s.graphs = paths(table, "graphs");
+    if (const auto* books = table["books"].as_array())
+        for (const auto& item : *books)
+            if (const auto entry = item.value<std::string>(); entry && !entry->empty()) s.books.push_back(from_utf8(*entry));
+    if (const auto course = table["course"].value<std::string>(); course && !course->empty()) s.course = from_utf8(*course);
     if (const auto* list = table["marks"].as_array())
         for (const auto& item : *list) {
             const auto* t = item.as_table();
@@ -81,6 +94,8 @@ core::Result<void> save_session(const std::filesystem::path& file, const Session
     table.insert("tab", session.tab);
     table.insert("audio", array_of(session.audio));
     table.insert("graphs", array_of(session.graphs));
+    if (!session.books.empty()) table.insert("books", array_of(session.books));
+    if (!session.course.empty()) table.insert("course", utf8(session.course));
     toml::array marks;
     for (const auto& [owner, list] : session.marks)
         for (const auto& m : list) marks.push_back(toml::table{{"file", owner}, {"at", m.at}, {"text", m.text}});
@@ -166,6 +181,37 @@ void SessionStore::set_marks(const std::filesystem::path& file, std::vector<Sess
     touched_marks_.insert(key);
     if (marks.empty()) session_.marks.erase(key);
     else session_.marks[key] = std::move(marks);
+    save();
+}
+
+std::vector<std::filesystem::path> SessionStore::books() const {
+    std::lock_guard lock{mutex_};
+    return session_.books;
+}
+
+void SessionStore::remember_book(const std::filesystem::path& dir) {
+    const auto clean = absolute_dir(dir);
+    std::lock_guard lock{mutex_};
+    if (std::ranges::find(session_.books, clean) == session_.books.end()) session_.books.push_back(clean);
+    save();
+}
+
+void SessionStore::forget_book(const std::filesystem::path& dir) {
+    const auto clean = absolute_dir(dir);
+    std::lock_guard lock{mutex_};
+    std::erase(session_.books, clean);
+    save();
+}
+
+std::filesystem::path SessionStore::course() const {
+    std::lock_guard lock{mutex_};
+    return session_.course;
+}
+
+void SessionStore::set_course(const std::filesystem::path& dir) {
+    const auto clean = dir.empty() ? dir : absolute_dir(dir);
+    std::lock_guard lock{mutex_};
+    session_.course = clean;
     save();
 }
 

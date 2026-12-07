@@ -160,7 +160,7 @@ std::vector<Inline> inlines(std::string_view s, std::vector<std::string>* unreso
             const auto close = s.find("](", i + 1);
             const auto end = close == std::string_view::npos ? close : s.find(')', close + 2);
             const auto target = close == std::string_view::npos || end == std::string_view::npos ? std::string_view{} : s.substr(close + 2, end - close - 2);
-            const bool external = target.starts_with("view:") || target.starts_with("card:") || target.starts_with("source:") || target.starts_with("task:");
+            const bool external = external_target(target);
             if (external && s.substr(i + 1, close - i - 1).find('\n') == std::string_view::npos) {
                 flush(out, text);
                 out.push_back({Inline::Kind::ref, std::string{s.substr(i + 1, close - i - 1)}, std::string{target}, {}});
@@ -394,6 +394,10 @@ std::vector<std::string> unresolved_refs(std::string_view md) {
     std::vector<std::string> out;
     parse(md, &out);
     return out;
+}
+
+bool external_target(std::string_view target) {
+    return target.starts_with("view:") || target.starts_with("card:") || target.starts_with("source:") || target.starts_with("task:");
 }
 
 std::vector<std::string> math_spans(std::string_view md) {

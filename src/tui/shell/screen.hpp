@@ -76,6 +76,7 @@ struct UiContext {
     std::filesystem::path prefs_file;
     std::filesystem::path user_filters;
     std::filesystem::path user_blocks;
+    std::filesystem::path user_books;
     bool first_run_check = false;
     bool first_run_start = false;
     audio::Player* player = nullptr;

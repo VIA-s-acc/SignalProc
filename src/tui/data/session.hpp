@@ -25,6 +25,8 @@ struct Session {
     int tab = 0;
     std::vector<std::filesystem::path> audio, graphs;
     std::map<std::string, std::vector<SessionMark>> marks = {};
+    std::vector<std::filesystem::path> books = {};
+    std::filesystem::path course = {};
 };
 
 inline constexpr std::size_t kRecentFiles = 10;
@@ -45,6 +47,11 @@ public:
     void set_tab(int tab);
     std::vector<SessionMark> marks(const std::filesystem::path& file) const;
     void set_marks(const std::filesystem::path& file, std::vector<SessionMark> marks);
+    std::vector<std::filesystem::path> books() const;
+    void remember_book(const std::filesystem::path& dir);
+    void forget_book(const std::filesystem::path& dir);
+    std::filesystem::path course() const;
+    void set_course(const std::filesystem::path& dir);
     bool fresh() const { return fresh_; }
     void save_now() const;
 

@@ -1,0 +1,14 @@
+kind = "answer"
+open = "tutorial"
+theory = ["mini:windows", "mini:leakage"]
+
+[[param]]
+name = "n"
+kind = "int"
+min = 8
+max = 64
+
+[answer]
+type = "integer"
+expected = "{{n}} - 1"
+tol = 0

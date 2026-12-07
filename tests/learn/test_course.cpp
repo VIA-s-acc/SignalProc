@@ -1,8 +1,11 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "learn/lint.hpp"
+#include "learn/task.hpp"
 #include "support/paths.hpp"
 
 using namespace signals::learn;
@@ -46,4 +49,37 @@ TEST_CASE("lint finds a pre-solved start, a passing cheat and a bad section", "[
     CHECK(text.find("no-such-section") != std::string::npos);
     CHECK(text.find("nowhere") != std::string::npos);
     CHECK(text.find("2.2") != std::string::npos);
+}
+
+TEST_CASE("a course id comes from the real folder name, not from . or ..", "[learn][course]") {
+    const Course c;
+    const auto mini = signals::test::learn_fixture("mini");
+    CHECK(course_id(c, mini / ".") == "mini");
+    CHECK(course_id(c, mini / "01-basics" / "..") == "mini");
+    CHECK(course_id(c, mini / "") == "mini");
+    const auto here = std::filesystem::current_path();
+    std::filesystem::current_path(mini);
+    const auto dot = course_id(c, "."), up = course_id(c, std::filesystem::path{"01-basics"} / "..");
+    std::filesystem::current_path(mini / "01-basics");
+    const auto parent = course_id(c, "..");
+    std::filesystem::current_path(here);
+    CHECK(dot == "mini");
+    CHECK(up == "mini");
+    CHECK(parent == "mini");
+}
+
+TEST_CASE("a course can carry its book inside its own folder", "[learn][course]") {
+    const auto dir = signals::test::temp_path("course-with-inner-book");
+    std::filesystem::remove_all(dir);
+    std::filesystem::copy(signals::test::learn_fixture("booked"), dir, std::filesystem::copy_options::recursive);
+    std::filesystem::copy(std::filesystem::path{SIGNALS_SOURCE_DIR} / "tests" / "fixtures" / "books" / "mini", dir / "book",
+                          std::filesystem::copy_options::recursive);
+    std::ofstream{dir / "course.toml"} << "id = \"booked\"\ntitle = \"Курс\"\nbooks = [\"book\"]\n";
+    auto files = read_course_dir(dir);
+    REQUIRE(files);
+    auto course = load_course(*files);
+    INFO((course ? std::string{} : course.error().message));
+    REQUIRE(course);
+    CHECK(course->size() == 1);
+    CHECK(course_book_dirs(*course, dir).front() == (dir / "book").lexically_normal());
 }

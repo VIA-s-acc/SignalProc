@@ -117,6 +117,7 @@ add_executable(signals_tests
   tui/harness.cpp
   audio/test_player.cpp
   theory/test_sections.cpp
+  theory/test_books.cpp
   theory/test_block_card.cpp
   pipeline/test_npz_values.cpp
   pipeline/test_blocks_npz.cpp
@@ -164,9 +165,12 @@ add_executable(signals_tests
   cli/test_cli_migrate.cpp
   cli/test_cli_npz.cpp
   cli/test_cli_learn.cpp
+  cli/test_cli_book.cpp
   tui/test_learn_state.cpp
   tui/test_learn_screen.cpp
   tui/test_learn_strip.cpp
+  tui/test_books_ui.cpp
+  tui/test_own_course.cpp
   tui/test_strip_rows.cpp
   tui/test_pipeline_migrate.cpp
   tui/test_pipeline_vars.cpp

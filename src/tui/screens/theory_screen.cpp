@@ -17,10 +17,12 @@
 #include "i18n/i18n.hpp"
 #include "pipeline/block.hpp"
 #include "theory/blocks.hpp"
+#include "theory/books.hpp"
 #include "theory/cards.hpp"
 #include "theory/sections.hpp"
 #include "theory/sources.hpp"
 #include "theory/text.hpp"
+#include "tui/data/library.hpp"
 #include "tui/screens/pipeline_screen.hpp"
 #include "tui/shell/palette.hpp"
 #include "tui/shell/panel.hpp"
@@ -47,16 +49,16 @@ const theory::Card* card_for_section(std::string_view section) {
     return nullptr;
 }
 
-const std::vector<bool>& cards_below() {
+bool cards_below(std::size_t index) {
     static const auto marks = [] {
         const auto& all = theory::sections();
-        std::vector<bool> out(all.size(), false);
-        for (std::size_t k = 0; k < all.size(); ++k)
+        std::vector<bool> out(theory::builtin_section_count(), false);
+        for (std::size_t k = 0; k < out.size(); ++k)
             if (card_for_section(all[k].id))
                 for (auto p = all[k].parent; p; p = all[*p].parent) out[*p] = true;
         return out;
     }();
-    return marks;
+    return index < marks.size() && marks[index];
 }
 
 struct Window {
@@ -130,6 +132,10 @@ std::vector<Hint> TheoryScreen::hints() const {
     if (breakpoint_ > Breakpoint::small) first.push_back({"z", tr("tui.signal.hint.zoom")});
     if (mode_ == Mode::tutorial && card_for_section(theory::sections()[current_section()].id)) first.push_back({"i", tr("tui.theory.hint.card")});
     out.insert(out.begin(), first.begin(), first.end());
+    if (mode_ == Mode::tutorial) {
+        out.push_back({"k", tr("tui.theory.hint.books")});
+        out.push_back({"O", tr("tui.theory.hint.open_book")});
+    }
     return out;
 }
 
@@ -542,6 +548,12 @@ void TheoryScreen::sync_version() {
 }
 
 const std::vector<theory::Block>& TheoryScreen::blocks_for(std::size_t index) {
+    const auto generation = ui_.learn ? ui_.learn->generation() : 0;
+    if (cache_version_ != theory::books_version() || cache_course_ != generation) {
+        cache_.clear();
+        cache_version_ = theory::books_version();
+        cache_course_ = generation;
+    }
     if (auto it = cache_.find(index); it != cache_.end()) return it->second;
     const auto& all = theory::sections();
     const auto& s = all[index];
@@ -552,9 +564,9 @@ const std::vector<theory::Block>& TheoryScreen::blocks_for(std::size_t index) {
         for (auto k : kids) md += "- {#" + all[k].id + "} " + (all[k].number.empty() ? std::string{} : all[k].title) + "\n";
     }
     std::string nav;
-    if (index > 0 && !(s.parent && *s.parent == index - 1)) nav += "← {#" + all[index - 1].id + "}";
+    if (index > 0 && all[index - 1].book == s.book && !(s.parent && *s.parent == index - 1)) nav += "← {#" + all[index - 1].id + "}";
     if (s.parent) nav += std::string{nav.empty() ? "" : " · "} + "↑ {#" + all[*s.parent].id + "}";
-    if (index + 1 < all.size()) nav += std::string{nav.empty() ? "" : " · "} + "{#" + all[index + 1].id + "} →";
+    if (index + 1 < all.size() && all[index + 1].book == s.book) nav += std::string{nav.empty() ? "" : " · "} + "{#" + all[index + 1].id + "} →";
     if (!nav.empty()) md += "\n\n---\n\n" + nav + "\n";
     const auto& course = ui_.learn ? ui_.learn->course() : learn::builtin_course();
     if (const auto tasks = learn::tasks_for_section(course, s.id); !tasks.empty()) {
@@ -569,12 +581,15 @@ std::vector<TheoryScreen::Entry> TheoryScreen::contents(std::size_t current) con
     const auto& all = theory::sections();
     std::size_t chapter = current;
     while (all[chapter].level > 2 && all[chapter].parent) chapter = *all[chapter].parent;
+    const auto& book = all[current].book;
     std::vector<Entry> out;
     for (std::size_t i = 0; i < all.size(); ++i) {
-        if (all[i].level != 2 || all[i].id == "references") continue;
+        if (all[i].book != book) continue;
+        if (book.empty() ? all[i].level != 2 || all[i].id == "references" : all[i].level > 2) continue;
         out.push_back({i, 0});
         if (i == chapter)
-            for (auto k : theory::children_of(i)) out.push_back({k, 1});
+            for (auto k : theory::children_of(i))
+                if (all[k].level > 2 || book.empty()) out.push_back({k, 1});
     }
     return out;
 }
@@ -586,6 +601,9 @@ ftxui::Element TheoryScreen::contents_panel(std::size_t current, int width, int 
     const bool ascii = ui_.caps.glyphs == GlyphMode::ascii;
     const int inner = std::max(4, width - 4);
     Elements rows;
+    const auto& book = all[current].book;
+    std::size_t in_book = 0;
+    for (const auto& s : all) in_book += s.book == book;
     const auto total = all.size();
     const auto found = query_.empty() ? total : hits_.size();
     const auto count = fmt::format(fmt::runtime(tr("tui.theory.found")), fmt::arg("found", found), fmt::arg("total", total));
@@ -594,6 +612,13 @@ ftxui::Element TheoryScreen::contents_panel(std::size_t current, int width, int 
     } else {
         const auto line = clip("/ " + query_ + (searching_ ? std::string{ascii ? "_" : "▏"} : std::string{}), inner - static_cast<int>(theory::display_width(count)) - 1, ascii);
         rows.push_back(hbox({text(line) | fg(searching_ ? th.accent : th.fg, ui_), filler(), text(count) | fg(th.dim, ui_)}));
+    }
+    const bool book_row = mode_ == Mode::tutorial && !theory::books().empty();
+    if (book_row) {
+        const std::string key = " k " + std::to_string(theory::books().size() + 1);
+        const auto label = clip(fmt::format(fmt::runtime(tr("tui.theory.book_row")), fmt::arg("title", book_title(book))),
+                                inner - static_cast<int>(theory::display_width(key)), ascii);
+        rows.push_back(hbox({text(label) | fg(th.accent, ui_), filler(), text(key) | fg(th.dim, ui_)}) | reflect(book_box_));
     }
     rows.push_back(text(std::string{}) | size(HEIGHT, EQUAL, 1));
     std::vector<Entry> entries;
@@ -607,7 +632,7 @@ ftxui::Element TheoryScreen::contents_panel(std::size_t current, int width, int 
             if (entries[i].section == current) selected = i;
     }
     const int block_rows = mode_ == Mode::under_the_hood ? std::max(4, height / 3) : 0;
-    const int room = std::max(1, height - 2 - 2 - 3 - block_rows);
+    const int room = std::max(1, height - 2 - 2 - 3 - block_rows - (book_row ? 1 : 0));
     std::optional<std::size_t> follow, cursor;
     const auto blocks = mode_ == Mode::under_the_hood ? catalog_cards().size() : 0;
     if (contents_keys() && entries.size() + blocks > 0) cursor = std::min(toc_cursor_, entries.size() + blocks - 1);
@@ -630,10 +655,13 @@ ftxui::Element TheoryScreen::contents_panel(std::size_t current, int width, int 
         const auto& s = all[entries[i].section];
         const bool on = query_.empty() ? entries[i].section == current : i == selected;
         const std::string arrow = on && query_.empty() ? (ascii ? " <" : " ◀") : "";
-        const bool own = card_for_section(s.id) != nullptr, below = !own && cards_below()[entries[i].section];
-        const std::string info = own || below ? (ascii ? " [i]" : " ◈") : "";
+        const bool own = card_for_section(s.id) != nullptr, below = !own && cards_below(entries[i].section);
+        std::string info = own || below ? (ascii ? " [i]" : " ◈") : "";
+        if (!query_.empty() && !theory::books().empty()) info += " · " + (s.book.empty() ? tr("tui.books.builtin_short") : s.book);
         auto label = std::string(static_cast<std::size_t>(2 * entries[i].depth), ' ') + entry_label(s);
-        label = clip(label, inner - static_cast<int>(theory::display_width(info + arrow)), ascii);
+        const int info_width = std::min(static_cast<int>(theory::display_width(info + arrow)), std::max(0, inner / 2));
+        info = clip(info, std::max(0, info_width - static_cast<int>(theory::display_width(arrow))), ascii);
+        label = clip(label, inner - info_width, ascii);
         const bool at_cursor = cursor && *cursor == i, plain = on || at_cursor;
         auto row = hbox({text(label) | (plain ? nothing : fg(th.fg, ui_)), text(info) | (plain ? nothing : fg(below ? th.dim : th.fg, ui_)), text(arrow),
                          filler()});
@@ -656,7 +684,7 @@ ftxui::Element TheoryScreen::contents_panel(std::size_t current, int width, int 
     } else {
         rows.push_back(text(tr("tui.theory.references")) | fg(th.accent, ui_) | reflect(references_box_));
     }
-    const auto title = mode_ == Mode::tutorial ? fmt::format(fmt::runtime(tr("tui.theory.contents")), fmt::arg("count", tr_count("unit.section", static_cast<long long>(total))))
+    const auto title = mode_ == Mode::tutorial ? fmt::format(fmt::runtime(tr("tui.theory.contents")), fmt::arg("count", tr_count("unit.section", static_cast<long long>(in_book))))
                                                : tr("tui.theory.contents_short");
     return panel(title, {}, vbox(std::move(rows)), searching_ || contents_keys(), ui_);
 }
@@ -690,7 +718,12 @@ ftxui::Element TheoryScreen::OnRender() {
     sync_version();
     doc_box_ = references_box_ = kNoBox;
     blocks_box_ = blocks_up_box_ = blocks_down_box_ = card_link_box_ = source_editor_box_ = kNoBox;
-    toc_box_ = toc_up_box_ = toc_down_box_ = kNoBox;
+    toc_box_ = toc_up_box_ = toc_down_box_ = book_box_ = kNoBox;
+    if (seen_books_ != theory::books_version()) {
+        seen_books_ = theory::books_version();
+        if (!query_.empty()) hits_ = theory::search_sections(query_);
+        selected_hit_ = 0;
+    }
     const int cols = ui_.terminal_size ? ui_.terminal_size().first : 150;
     int height = std::max(3, screen_rows(ui_));
     const auto current = current_section();
@@ -735,6 +768,7 @@ bool TheoryScreen::on_mouse(ftxui::Mouse m) {
     for (const auto& [box, section] : toc_boxes_)
         if (box.Contain(m.x, m.y)) return activate_section(section);
     if (references_box_.Contain(m.x, m.y)) return open_section("references"), true;
+    if (book_box_.Contain(m.x, m.y)) return choose_book(ui_, theory::sections()[current_section()].book), true;
     if (card_link_box_.Contain(m.x, m.y)) return open_section_card();
     if (source_editor_box_.Contain(m.x, m.y)) return edit_source(), true;
     if (toc_up_box_.Contain(m.x, m.y)) return toc_first_ -= std::min(toc_first_, toc_page_), true;
@@ -823,6 +857,8 @@ bool TheoryScreen::OnEvent(ftxui::Event e) {
         }
     }
     if (mode_ == Mode::tutorial && e == Event::Character('i')) return open_section_card();
+    if (mode_ == Mode::tutorial && e == Event::Character('k')) return choose_book(ui_, theory::sections()[current_section()].book), true;
+    if (mode_ == Mode::tutorial && e == Event::Character('O')) return ask_open_book(ui_), true;
     if (e == Event::Character('/')) {
         searching_ = true;
         query_.clear();
@@ -954,6 +990,7 @@ std::optional<std::string> TheoryScreen::explain_at(int x, int y) const {
     for (const auto& l : doc_.links)
         if (in(l.box)) return explain_note("theory", "link");
     if (in(references_box_)) return explain_note("theory", "references");
+    if (in(book_box_)) return explain_note("theory", "book");
     if (in(card_link_box_)) return explain_note("theory", "card");
     for (const auto& [b, id] : block_boxes_)
         if (in(b)) return explain_note("theory", "block");
@@ -984,6 +1021,7 @@ ftxui::Box TheoryScreen::area(std::string_view id) const {
         for (const auto& [box, block] : block_boxes_)
             if (block == id.substr(6)) return box;
     if (id == "references") return references_box_;
+    if (id == "book") return book_box_;
     if (id == "source_editor") return source_editor_box_;
     if (id.starts_with("link:"))
         for (const auto& l : doc_.links)
@@ -1000,6 +1038,14 @@ ftxui::Box TheoryScreen::area(std::string_view id) const {
         for (const auto& [box, section] : toc_boxes_)
             if (theory::sections()[section].id == id.substr(4)) return box;
     return kNoBox;
+}
+
+std::vector<Command> TheoryScreen::commands() {
+    if (mode_ != Mode::tutorial) return {};
+    const auto book = theory::sections()[current_section()].book;
+    std::vector<Command> out{{"book.choose", tr("tui.cmd.book_choose"), [this, book] { choose_book(ui_, book); }}};
+    for (auto& c : book_commands(ui_, book)) out.push_back(std::move(c));
+    return out;
 }
 
 std::shared_ptr<TheoryScreen> make_theory_screen(UiContext& ui, std::shared_ptr<TheoryNavigator> nav, TheoryScreen::Mode mode) {

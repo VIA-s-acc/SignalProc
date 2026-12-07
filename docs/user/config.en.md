@@ -14,16 +14,17 @@ The folder is chosen at start by the first rule that applies:
 
 On macOS this is also `~/.config/signals/`, not `~/Library/Application Support`. The program creates the folder and the files the first time it saves something. If even `HOME` is unset, settings go to `./.config/signals/` in the current folder and filters to `./signals-filters/`.
 
-The folder holds five things:
+What the folder holds:
 
 | Path | What it is |
 |---|---|
 | `terminal.toml` | colour, glyphs, language, editor and the terminal-check mark |
-| `session.toml` | the session: theme, last tab, recent audio files and pipelines |
+| `session.toml` | the session: theme, last tab, recent audio files and pipelines, open books and the own course |
 | `filters/*.flt` | "My filters": your own banks and single filters |
 | `blocks/*.sig` | your block library: files with `block` definitions that `signals explain name` finds ({#sig-own-blocks}) |
 | `learn.toml` | learning path progress: the name, the variant, the solved tasks ({#learn-progress}) |
-| `learn/` | the solved task graphs and the work graphs in `learn/work/` |
+| `learn/` | the solved task graphs and the work graphs in `learn/work/`; the progress of own courses in `learn/courses/<id>/` |
+| `books/*/` | own books for the tutorial, one book per subfolder; always visible ({#books}) |
 
 ### terminal.toml {#settings-terminal}
 
@@ -138,6 +139,9 @@ The language is chosen in this order: `--lang`, then `SIGNALS_LANG`, then `langu
 | saving a bank in the "Designer", `c` on "Filters" | yes, a file in `filters/` |
 | "Theme: light" and "Theme: dark" in the palette | yes, key `theme` in `session.toml` |
 | an opened audio file, an opened or saved pipeline | yes, the `audio` and `graphs` lists in `session.toml` |
+| "Open a book…", "Close the book" | yes, the `books` list in `session.toml` |
+| "Open a course…", "Back to the built-in course" | yes, key `course` in `session.toml` |
+| `--book`, `--course` for `signals tui` | no, only for this run |
 | the tab the program was closed on | yes, key `tab` in `session.toml` |
 | "Glyphs: …", "Color: …" in the palette | no, only until exit |
 | `--lang`, `--theme` on the command line | no, only for this run |
@@ -151,6 +155,8 @@ theme = "light"
 tab = 7
 audio = ["/home/u/rec/take.flac", "/home/u/rec/test.wav"]
 graphs = ["/home/u/sig/denoise.sig"]
+books = ["/home/u/notes/dsp2-book"]
+course = "/home/u/courses/dsp2"
 ```
 
 | Key | Meaning |
@@ -159,6 +165,8 @@ graphs = ["/home/u/sig/denoise.sig"]
 | `tab` | the zero-based number of the tab the program was closed on |
 | `audio` | up to 10 recent audio files, newest first; a file gets here once it has been read without an error |
 | `graphs` | up to 10 recent `.sig` pipelines opened or saved in the "Pipeline" tab |
+| `books` | folders of own books opened in the tutorial; a book that no longer opens is dropped from the list at start with a message in the log |
+| `course` | the own course folder on the "Tasks" tab; no key means the built-in course |
 
 `signals tui` without a file opens the first existing file from `audio`, the first existing pipeline from `graphs` and the tab `tab`. With a file on the command line, that file and the "Signal" tab open, and the pipeline and tab are not restored. The palette command "Open recent…" shows both lists (missing files are hidden), "Forget recent files" clears them. A broken `session.toml` does not stop the start: the program begins with an empty session and rewrites the file.
 
@@ -193,4 +201,4 @@ To remove the program, delete these files and, if you like, the settings folder.
 
 ### Resetting everything {#settings-reset}
 
-Delete `terminal.toml`: the next start shows the terminal check, the language becomes Russian and the editor falls back to `VISUAL`, `EDITOR` and the system program. Delete `session.toml` to forget the theme, the tab and the recent files; the next start shows the start panel again. Delete the `filters/` folder or single `.flt` files to remove your filters, and the `blocks/` folder to remove your block library. The program keeps nothing else.
+Delete `terminal.toml`: the next start shows the terminal check, the language becomes Russian and the editor falls back to `VISUAL`, `EDITOR` and the system program. Delete `session.toml` to forget the theme, the tab and the recent files; the next start shows the start panel again. Delete the `filters/` folder or single `.flt` files to remove your filters, the `blocks/` folder to remove your block library, and the `books/` folder to remove own books. The program keeps nothing else.
