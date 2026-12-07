@@ -91,8 +91,8 @@ def _stretch_wsola(x, rate, n, hop):
     return y
 
 
-def time_stretch(x, rate, method, n, hop):
+def time_stretch(x, factor, method, frame, hop):
     if x.shape[1] == 0:
         return x.copy()
-    stretch = (lambda row: _stretch_wsola(row, rate, n, hop)) if method == "wsola" else (lambda row: _stretch_vocoder(row, rate, n, hop, method == "locked"))
+    stretch = (lambda row: _stretch_wsola(row, factor, frame, hop)) if method == "wsola" else (lambda row: _stretch_vocoder(row, factor, frame, hop, method == "locked"))
     return np.stack([stretch(row) for row in x])

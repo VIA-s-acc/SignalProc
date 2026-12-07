@@ -1,14 +1,14 @@
 # needs: mixdown
 # import: import math
-def onsets(x, fs, n, hop):
+def onsets(x, fs, frame, hop):
     mono = mixdown(x)[0]
     times = []
-    if n and hop and mono.size >= n and fs > 0:
-        window = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(n, dtype=np.float64) / n)
-        previous = np.zeros(n // 2 + 1)
+    if frame and hop and mono.size >= frame and fs > 0:
+        window = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(frame, dtype=np.float64) / frame)
+        previous = np.zeros(frame // 2 + 1)
         flux = []
-        for start in range(0, mono.size - n + 1, hop):
-            spectrum = np.fft.rfft(mono[start : start + n] * window)
+        for start in range(0, mono.size - frame + 1, hop):
+            spectrum = np.fft.rfft(mono[start : start + frame] * window)
             m = np.hypot(spectrum.real, spectrum.imag)
             f = 0.0
             for v in np.maximum(0.0, m - previous):
@@ -28,6 +28,6 @@ def onsets(x, fs, n, hop):
                 threshold = 1.5 * np.partition(around, around.size // 2)[around.size // 2] + 0.1 * peak
                 if flux[m] <= threshold or (last is not None and m - last < gap):
                     continue
-                times.append(max(0.0, m * hop + 0.75 * n - 0.5 * hop) / fs)
+                times.append(max(0.0, m * hop + 0.75 * frame - 0.5 * hop) / fs)
                 last = m
     return {"count": float(len(times)), "times_s": " ".join(f"{t:.3f}" for t in times)}

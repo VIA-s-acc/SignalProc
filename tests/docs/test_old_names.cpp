@@ -86,6 +86,27 @@ TEST_CASE("no old names remain in hand-written texts", "[old-names]") {
     }
 }
 
+TEST_CASE("python helpers name their arguments after the current parameters", "[old-names]") {
+    using K = signals::pipeline::Rename::Kind;
+    int checked = 0;
+    for (const auto& r : signals::pipeline::v1_renames()) {
+        if (r.kind != K::param) continue;
+        const auto helper = r.block == "median" ? std::string{"median_filter"} : r.block;
+        const auto file = kRoot / "resources" / "python" / (helper + ".py");
+        if (!fs::exists(file)) continue;
+        const auto text = "\n" + bytes(file);
+        const auto at = text.find("\ndef " + helper + "(");
+        REQUIRE(at != std::string::npos);
+        const auto open = text.find('(', at), close = text.find(')', open);
+        const auto args = "," + std::regex_replace(text.substr(open + 1, close - open - 1), std::regex{"\\s+"}, "") + ",";
+        INFO(helper << "(" << args << "): " << r.from << " → " << r.to);
+        CHECK(args.find("," + r.to + ",") != std::string::npos);
+        CHECK(args.find("," + r.from + ",") == std::string::npos);
+        ++checked;
+    }
+    CHECK(checked >= 15);
+}
+
 TEST_CASE("the change table lists every rename in both languages", "[old-names]") {
     for (const auto* doc : {"sig-format.md", "sig-format.en.md"}) {
         const auto text = bytes(kRoot / "docs" / "user" / doc);

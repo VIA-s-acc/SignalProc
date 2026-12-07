@@ -254,7 +254,7 @@ A course of your own uses the same files as the built-in one, is checked with `s
 
 ## Status
 
-Milestones M0–M11 are done (M7 without pixel formulas): the filter bank core, audio and the command line, the interface with all nine tabs, theory inside the interface, `.sig` pipelines, adaptive filters, pitch and time, synchrosqueezing and DTCWT, the learning path, the one-command install and the bridge to Python. The core matches PyWavelets on all 106 wavelets and 9 boundary modes; the classic filters match scipy, and the script generated for the graph of every block agrees with the program. Versions follow milestones: M9 is 0.8.0, M10 and M11 are 0.9.0; the history is in [CHANGELOG.md](CHANGELOG.md).
+Milestones M0–M12 are done (M7 without pixel formulas): the filter bank core, audio and the command line, the interface with all nine tabs, theory inside the interface, `.sig` pipelines, adaptive filters, pitch and time, synchrosqueezing and DTCWT, the learning path, the one-command install, the bridge to Python and the v2 graph format with variables, own blocks, regions and marks. The core matches PyWavelets on all 106 wavelets and 9 boundary modes; the classic filters match scipy, and the script generated for the graph of every block agrees with the program. Versions follow milestones: M9 is 0.8.0, M10 and M11 are 0.9.0, M12 and M13 will ship together as 1.0.0; the history is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Development
 
