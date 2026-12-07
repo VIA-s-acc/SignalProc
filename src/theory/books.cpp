@@ -40,7 +40,7 @@ std::size_t& version_counter() {
 }
 
 bool valid_id(std::string_view id) {
-    if (id.empty()) return false;
+    if (id.empty() || id == "card" || id == "view" || id == "task" || id == "source") return false;
     for (const char c : id)
         if (c == ':' || c == '{' || c == '}' || c == '#' || c == '/' || c == '\\' || c == '(' || c == ')' || std::isspace(static_cast<unsigned char>(c)))
             return false;
@@ -344,8 +344,12 @@ core::Result<Book> load_book(const std::filesystem::path& dir) {
     Book book;
     book.dir = dir;
     book.format = *format;
-    book.id = t["id"].value_or(shown(dir.lexically_normal().filename()));
-    if (book.id.empty()) book.id = shown(dir.lexically_normal().parent_path().filename());
+    std::error_code full_ec;
+    auto full = std::filesystem::absolute(dir, full_ec);
+    if (full_ec) full = dir;
+    full = full.lexically_normal();
+    book.id = t["id"].value_or(shown(full.filename()));
+    if (book.id.empty()) book.id = shown(full.parent_path().filename());
     if (!valid_id(book.id)) return core::make_error(core::Errc::invalid_argument, say("book.error.id", fmt::arg("file", shown(file)), fmt::arg("id", book.id)));
     book.title_ru = t["title"].value_or(std::string{});
     book.title_en = t["title_en"].value_or(std::string{});

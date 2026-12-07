@@ -16,12 +16,17 @@ std::string shown(const std::filesystem::path& p) {
     return {reinterpret_cast<const char*>(u.data()), u.size()};
 }
 
-bool inside(const std::filesystem::path& dir, const std::filesystem::path& root) {
+bool in_user_books(const std::filesystem::path& dir, const std::filesystem::path& root) {
     if (root.empty()) return false;
     std::error_code ec;
-    const auto a = std::filesystem::weakly_canonical(dir, ec), b = std::filesystem::weakly_canonical(root, ec);
-    const auto rel = a.lexically_relative(b);
-    return !rel.empty() && *rel.begin() != "..";
+    auto a = std::filesystem::weakly_canonical(dir, ec), b = std::filesystem::weakly_canonical(root, ec);
+    if (!a.has_filename()) a = a.parent_path();
+    if (!b.has_filename()) b = b.parent_path();
+    return a.parent_path() == b;
+}
+
+void forget_course_books(UiContext& ui) {
+    for (const auto& id : ui.learn->take_course_books()) theory::forget_book(id);
 }
 
 }  // namespace
@@ -30,7 +35,7 @@ core::Result<OpenedBook> open_book(UiContext& ui, const std::filesystem::path& d
     auto book = theory::load_book(dir);
     if (!book) return std::unexpected{book.error()};
     OpenedBook out{book->id, theory::lint_book(*book)};
-    const bool user = inside(dir, ui.user_books);
+    const bool user = in_user_books(dir, ui.user_books);
     theory::register_book(std::move(*book));
     if (ui.session && !user) ui.session->remember_book(dir);
     return out;
@@ -82,22 +87,35 @@ std::vector<std::string> restore_books(UiContext& ui, std::span<const std::files
     return out;
 }
 
-core::Result<std::vector<std::string>> open_course_dir(UiContext& ui, const std::filesystem::path& dir) {
+core::Result<std::vector<std::string>> open_course_dir(UiContext& ui, const std::filesystem::path& dir, bool remember) {
     if (!ui.learn) return core::make_error(core::Errc::unsupported, tr("tui.learn.unavailable"));
     auto files = learn::read_course_dir(dir);
     if (!files) return std::unexpected{files.error()};
     auto course = learn::load_course(*files);
     if (!course) return std::unexpected{course.error()};
-    auto warnings = theory::register_book_dirs(learn::course_book_dirs(*course, dir));
+    const auto book_dirs = learn::course_book_dirs(*course, dir);
     const auto id = learn::course_id(*course, dir);
     if (auto r = ui.learn->open_course(std::move(*course), id); !r) return std::unexpected{r.error()};
-    if (ui.session) ui.session->set_course(dir);
+    forget_course_books(ui);
+    std::vector<std::string> warnings, added;
+    for (const auto& book_dir : book_dirs) {
+        auto book = theory::load_book(book_dir);
+        if (!book) {
+            warnings.push_back(book.error().message);
+            continue;
+        }
+        if (!theory::find_book(book->id)) added.push_back(book->id);
+        theory::register_book(std::move(*book));
+    }
+    ui.learn->set_course_books(std::move(added));
+    if (ui.session && remember) ui.session->set_course(dir);
     return warnings;
 }
 
 void open_builtin_course(UiContext& ui) {
     if (!ui.learn) return;
     ui.learn->open_builtin();
+    forget_course_books(ui);
     if (ui.session) ui.session->set_course({});
     if (ui.notice) ui.notice(tr("tui.course.builtin"));
 }
@@ -161,7 +179,7 @@ std::vector<Command> book_commands(UiContext& ui, std::string_view current) {
                        open_first_section(ui, {});
                        if (ui.notice) ui.notice(fmt::format(fmt::runtime(tr("tui.books.closed")), fmt::arg("title", title)));
                    }});
-    if (!inside(book->dir, ui.user_books))
+    if (!in_user_books(book->dir, ui.user_books))
         out.push_back({"book.copy", fmt::format(fmt::runtime(tr("tui.books.copy")), fmt::arg("title", title)), [&ui, id] {
                            auto r = copy_to_user_books(ui, id);
                            if (ui.notice) ui.notice(r ? fmt::format(fmt::runtime(tr("tui.books.copied")), fmt::arg("path", shown(*r))) : r.error().message);

@@ -56,3 +56,13 @@ TEST_CASE("tui takes an own course and own books", "[cli][tui]") {
     CHECK(*req->course == std::filesystem::path{"mini"});
     CHECK(req->books == std::vector<std::filesystem::path>{"a", "b"});
 }
+
+TEST_CASE("a book option takes one folder and leaves the file alone", "[cli][tui]") {
+    std::optional<signals::cli::TuiRequest> req;
+    std::ostringstream out, err;
+    const std::vector<std::string_view> args{"signals", "tui", "--book", "a", "song.wav"};
+    CHECK(signals::cli::run_cli(args, out, err, &req) == 0);
+    REQUIRE(req);
+    CHECK(req->books == std::vector<std::filesystem::path>{"a"});
+    CHECK(req->file == std::filesystem::path{"song.wav"});
+}

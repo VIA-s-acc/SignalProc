@@ -308,6 +308,11 @@ core::Result<FileMap> read_course_dir(const std::filesystem::path& dir) {
     if (!std::filesystem::is_directory(dir, ec)) return fail_file(dir.string(), missing(dir.string()));
     FileMap files;
     for (auto it = std::filesystem::recursive_directory_iterator{dir, ec}; !ec && it != std::filesystem::recursive_directory_iterator{}; it.increment(ec)) {
+        std::error_code probe;
+        if (it->is_directory(probe) && std::filesystem::exists(it->path() / "book.toml", probe)) {
+            it.disable_recursion_pending();
+            continue;
+        }
         if (!it->is_regular_file()) continue;
         const auto ext = it->path().extension().string();
         if (ext != ".toml" && ext != ".md" && ext != ".sig") continue;
@@ -337,8 +342,12 @@ const Course& builtin_course() {
 
 std::string course_id(const Course& c, const std::filesystem::path& dir) {
     if (!c.id.empty()) return c.id;
-    auto name = dir.lexically_normal().filename();
-    if (name.empty()) name = dir.lexically_normal().parent_path().filename();
+    std::error_code ec;
+    auto full = std::filesystem::absolute(dir, ec);
+    if (ec) full = dir;
+    full = full.lexically_normal();
+    auto name = full.filename();
+    if (name.empty()) name = full.parent_path().filename();
     const auto u = name.generic_u8string();
     return {reinterpret_cast<const char*>(u.data()), u.size()};
 }

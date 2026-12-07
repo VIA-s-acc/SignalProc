@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/progress.hpp"
 #include "learn/checker.hpp"
@@ -37,6 +38,8 @@ public:
     std::size_t generation() const;
     core::Result<void> open_course(learn::Course course, std::string id);
     void open_builtin();
+    void set_course_books(std::vector<std::string> ids);
+    std::vector<std::string> take_course_books();
     const learn::Task* active_task() const;
     int variant() const;
 
@@ -54,12 +57,13 @@ public:
     core::Result<std::filesystem::path> write_report(const std::filesystem::path& out) const;
 
 private:
-    void run_check(UiContext& ui, const learn::Task& t, learn::Submission s, std::string answer);
+    void run_check(UiContext& ui, const learn::Task& t, learn::Submission s, std::string answer, std::optional<std::size_t> expected = std::nullopt);
     void save_locked();
     void switch_locked(std::shared_ptr<const learn::Course> course, std::string id);
 
     std::shared_ptr<const learn::Course> course_;
     std::string course_id_;
+    std::vector<std::string> course_books_;
     std::size_t generation_ = 0;
     std::filesystem::path base_, dir_;
     std::shared_ptr<PipelineModel> pipeline_;

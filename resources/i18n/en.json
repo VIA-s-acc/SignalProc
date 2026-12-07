@@ -3132,7 +3132,7 @@
   "book.error.bad_format": "{file}: format must be a whole number from 1",
   "book.error.format": "{file}: the book is in format {format}, and this version of Signals reads formats up to {supported}.",
   "book.error.update": "Update Signals.",
-  "book.error.id": "{file}: the book name \"{id}\" will not do: use letters, digits, \"-\" or \"_\", no \":\" or spaces",
+  "book.error.id": "{file}: the book name \"{id}\" will not do: use letters, digits, \"-\" or \"_\", no \":\" or spaces, and not card, view, task or source",
   "book.error.no_text": "{path}: the book has no text — add ru.md, en.md or files named NN-name.en.md",
   "book.lint.duplicate": "section {{#{id}}} already exists: {where}",
   "book.lint.ref": "link {ref} finds no section",

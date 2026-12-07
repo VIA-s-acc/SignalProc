@@ -3132,7 +3132,7 @@
   "book.error.bad_format": "{file}: format — целое число от 1",
   "book.error.format": "{file}: книга в формате {format}, а эта версия Signals читает формат до {supported}.",
   "book.error.update": "Обновите Signals.",
-  "book.error.id": "{file}: имя книги «{id}» не годится: нужны буквы, цифры, «-» или «_», без «:» и пробелов",
+  "book.error.id": "{file}: имя книги «{id}» не годится: нужны буквы, цифры, «-» или «_», без «:» и пробелов, и не card, view, task или source",
   "book.error.no_text": "{path}: нет текста книги — нужен ru.md, en.md или файлы NN-имя.ru.md",
   "book.lint.duplicate": "раздел {{#{id}}} уже есть: {where}",
   "book.lint.ref": "ссылка {ref} не находит раздел",

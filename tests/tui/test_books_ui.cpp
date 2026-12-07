@@ -269,3 +269,19 @@ TEST_CASE("a long own book scrolls its contents at 80x24 and 150x44", "[tui][boo
         f.h.frame();
     }
 }
+
+TEST_CASE("a book in a subfolder of my books is kept in the session", "[tui][books]") {
+    BooksFixture f;
+    const auto dir = fresh("tui-book-subfolder");
+    f.ui->session = std::make_shared<SessionStore>(dir / "session.toml");
+    f.ui->user_books = dir / "books";
+    std::filesystem::create_directories(dir / "books" / "collection");
+    std::filesystem::copy(book_fixture(), dir / "books" / "collection" / "mini", std::filesystem::copy_options::recursive);
+    std::filesystem::copy(book_fixture(), dir / "books" / "direct", std::filesystem::copy_options::recursive);
+    f.answer = (dir / "books" / "direct").string();
+    f.h.send(ftxui::Event::Character('O'));
+    CHECK(f.ui->session->books().empty());
+    f.answer = (dir / "books" / "collection" / "mini").string();
+    f.h.send(ftxui::Event::Character('O'));
+    CHECK(f.ui->session->books().size() == 1);
+}

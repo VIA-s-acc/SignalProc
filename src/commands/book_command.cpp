@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -31,7 +32,7 @@ class BookCommand final : public Command {
 public:
     explicit BookCommand(CLI::App& app) : root_{app.add_subcommand("book", tr("cli.book.description"))} {
         root_->require_subcommand(1);
-        root_->add_option("--book", extra_, tr("cli.book.extra"));
+        root_->add_option("--book", extra_, tr("cli.book.extra"))->allow_extra_args(false);
         lint_ = root_->add_subcommand("lint", tr("cli.book.lint"));
         lint_->add_option("dir", dir_, tr("cli.book.dir"))->required();
         lint_->fallthrough();
@@ -101,7 +102,8 @@ private:
             err << say("cli.book.no_section", fmt::arg("id", section_)) << '\n';
             return 2;
         }
-        const auto body = std::string{theory::own_body(*s)};
+        auto body = std::string{theory::own_body(*s)};
+        body.erase(0, std::min(body.size(), body.find_first_not_of('\n')));
         if (json_) {
             out << nlohmann::json{{"id", s->id}, {"book", s->book}, {"number", s->number}, {"title", s->title}, {"body", body}}.dump(2) << '\n';
             return 0;

@@ -183,3 +183,28 @@ TEST_CASE("user books live in the books folder of the settings", "[theory][books
     REQUIRE(found.size() == 1);
     CHECK(found.front().filename() == "b");
 }
+
+TEST_CASE("a book cannot take a link scheme as its id", "[theory][books]") {
+    const auto dir = broken_copy("book-scheme-id");
+    for (const char* id : {"task", "card", "view", "source"}) {
+        INFO(id);
+        std::ofstream{dir / "book.toml"} << "format = 1\nid = \"" << id << "\"\n";
+        CHECK_FALSE(load_book(dir));
+    }
+}
+
+TEST_CASE("a book opened as . takes the folder name", "[theory][books]") {
+    const auto dir = broken_copy("book-dot-path");
+    std::ofstream{dir / "book.toml"} << "format = 1\n";
+    std::filesystem::create_directories(dir / "sub");
+    const auto here = std::filesystem::current_path();
+    std::filesystem::current_path(dir);
+    auto book = load_book(".");
+    std::filesystem::current_path(dir / "sub");
+    auto up = load_book("..");
+    std::filesystem::current_path(here);
+    REQUIRE(book);
+    CHECK(book->id == "book-dot-path");
+    REQUIRE(up);
+    CHECK(up->id == "book-dot-path");
+}

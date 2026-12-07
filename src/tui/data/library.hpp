@@ -24,7 +24,7 @@ void close_book(UiContext& ui, std::string_view id);
 core::Result<std::filesystem::path> copy_to_user_books(UiContext& ui, std::string_view id);
 std::vector<std::string> restore_books(UiContext& ui, std::span<const std::filesystem::path> extra);
 
-core::Result<std::vector<std::string>> open_course_dir(UiContext& ui, const std::filesystem::path& dir);
+core::Result<std::vector<std::string>> open_course_dir(UiContext& ui, const std::filesystem::path& dir, bool remember = true);
 void open_builtin_course(UiContext& ui);
 
 void open_book_dir(UiContext& ui, const std::filesystem::path& dir);

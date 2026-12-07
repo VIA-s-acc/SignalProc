@@ -14,7 +14,7 @@ ru.md, en.md           the text; one language is enough
 | `book.toml` key | Meaning |
 |---|---|
 | `format` | version of the book format, `1` for now; the program will not open a book newer than itself and asks you to update Signals |
-| `id` | book name for links: letters, digits, `-` and `_`; without it the folder name is used |
+| `id` | book name for links: letters, digits, `-` and `_`, except the words `card`, `view`, `task` and `source`; without it the folder name is used |
 | `title`, `title_en` | the title in Russian and in English |
 
 `en.md` is read first, then the files `NN-name.en.md` in name order; the Russian text is gathered the same way from `ru.md` and `NN-name.ru.md`. If there is no text in one language, the other is shown in both interface languages.
@@ -36,7 +36,7 @@ The contents of an own book list its `#` and `##` headings; `###` sections unfol
 | From | Visible |
 |---|---|
 | the `books/` folder in the settings folder ({#settings-dir}), one book per subfolder | always |
-| `books = ["../dsp2-book"]` in `course.toml` | while the course is open; the path is relative to the course folder, so a course with its book moves as one folder |
+| `books = ["book"]` or `books = ["../dsp2-book"]` in `course.toml` | while the course is open; the path is relative to the course folder. The book may sit right inside the course folder, and then the course moves as one folder |
 | "Open a book…" in the interface | until closed; remembered in the session |
 | `--book folder` for `signals tui`, `signals book` and `signals learn` | in this run only |
 

@@ -214,7 +214,7 @@ void build_cli(CLI::App& app, CliBindings& b) {
     b.tui->add_option("file", b.tui_file, tr("cli.tui.file"));
     b.tui->add_option("--theme", b.tui_theme, tr("cli.tui.theme"))->check(CLI::IsMember({"dark", "light"}));
     b.tui->add_option("--course", b.tui_course, tr("cli.tui.course"));
-    b.tui->add_option("--book", b.tui_books, tr("cli.book.extra"));
+    b.tui->add_option("--book", b.tui_books, tr("cli.book.extra"))->allow_extra_args(false);
     add_audio_commands(app, b.commands);
     add_analysis_commands(app, *filter, b.commands);
     add_pipeline_commands(app, b.commands);

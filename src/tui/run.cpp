@@ -91,7 +91,7 @@ int run(std::optional<std::filesystem::path> file, std::string_view theme, std::
     ui.learn = models.learn;
     for (const auto& line : restore_books(ui, start.books)) ui.warn(line);
     if (const auto course = start.course ? *start.course : session->course(); !course.empty()) {
-        auto opened = open_course_dir(ui, course);
+        auto opened = open_course_dir(ui, course, false);
         if (!opened) {
             ui.warn(fmt::format(fmt::runtime(tr("tui.course.failed")), fmt::arg("error", opened.error().message)));
             if (!start.course) session->set_course({});

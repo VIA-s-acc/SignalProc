@@ -156,7 +156,7 @@ through = { from = "x", to = "sum", block = "downsample" }
 
 Use your course with `--course folder` on any `signals learn` command and on `signals tui`, and in the interface with "Open a course…".
 
-`id` in `course.toml` names the course's progress folder; without it the course folder name is used. `books = ["../dsp2-book"]` lists own books the course carries ({#books}): the path is relative to the course folder, tasks name their sections `book:section`, for example `theory = ["dsp2:windows"]`, and the text uses `{#dsp2:windows}`. `--book folder` on `signals learn` opens one more book for this run.
+`id` in `course.toml` names the course's progress folder; without it the course folder name is used. `books = ["book"]` lists own books the course carries ({#books}): the path is relative to the course folder, and a folder with `book.toml` inside the course is not taken for a chapter, tasks name their sections `book:section`, for example `theory = ["dsp2:windows"]`, and the text uses `{#dsp2:windows}`. `--book folder` on `signals learn` opens one more book for this run.
 
 ### Measures and goals {#learn-measures}
 

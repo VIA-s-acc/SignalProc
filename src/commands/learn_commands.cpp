@@ -64,7 +64,7 @@ public:
     explicit LearnCommand(CLI::App& app) : root_{app.add_subcommand("learn", tr("cli.learn.description"))} {
         root_->require_subcommand(0, 1);
         root_->add_option("--course", course_dir_, tr("cli.learn.course"));
-        root_->add_option("--book", books_, tr("cli.book.extra"));
+        root_->add_option("--book", books_, tr("cli.book.extra"))->allow_extra_args(false);
         root_->add_option("--progress", progress_file_, tr("cli.learn.progress"));
         root_->add_option("--variant", variant_once_, tr("cli.learn.variant_once"))->check(CLI::Range(1, 999));
         const auto child = [&](const char* name, const char* help) {

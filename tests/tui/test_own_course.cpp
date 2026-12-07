@@ -136,9 +136,30 @@ TEST_CASE("a book that the course carries appears in the tutorial", "[tui][own_c
     CHECK(frame.find("Книга: Мини-книга") != std::string::npos);
     CHECK(frame.find("1.1 Знаменатель окна") != std::string::npos);
     open_builtin_course(*app.ui);
+    CHECK(signals::theory::find_book("mini") == nullptr);
     frame = app.shell.frame();
-    CHECK(frame.find("Книга: Мини-книга") != std::string::npos);
+    CHECK(frame.find("Книга: Мини-книга") == std::string::npos);
     CHECK(frame.find("1.1 Знаменатель окна") == std::string::npos);
+}
+
+TEST_CASE("the books of a course leave with the course unless the user opened them", "[tui][own_course]") {
+    App app{"tui-own-course-books-leave"};
+    const auto booked = signals::test::learn_fixture("booked");
+    REQUIRE(open_course_dir(*app.ui, booked));
+    REQUIRE(signals::theory::find_book("mini"));
+    REQUIRE(open_course_dir(*app.ui, mini()));
+    CHECK(signals::theory::find_book("mini") == nullptr);
+    REQUIRE(open_book(*app.ui, std::filesystem::path{SIGNALS_SOURCE_DIR} / "tests" / "fixtures" / "books" / "mini"));
+    REQUIRE(open_course_dir(*app.ui, booked));
+    open_builtin_course(*app.ui);
+    CHECK(signals::theory::find_book("mini"));
+}
+
+TEST_CASE("a course from the command line is not kept in the session", "[tui][own_course]") {
+    App app{"tui-own-course-once"};
+    REQUIRE(open_course_dir(*app.ui, mini(), false));
+    CHECK(app.models.learn->course_id() == "mini");
+    CHECK(app.ui->session->course().empty());
 }
 
 TEST_CASE("a broken course folder leaves the current course in place", "[tui][own_course]") {

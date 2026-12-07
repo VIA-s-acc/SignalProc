@@ -2,6 +2,7 @@
 
 #include <fstream>
 #include <sstream>
+#include <utility>
 
 #include "core/version.hpp"
 #include <fmt/format.h>
@@ -67,6 +68,16 @@ core::Result<void> LearnState::open_course(learn::Course course, std::string id)
     std::lock_guard lock{mutex_};
     switch_locked(std::make_shared<const learn::Course>(std::move(course)), std::move(id));
     return {};
+}
+
+void LearnState::set_course_books(std::vector<std::string> ids) {
+    std::lock_guard lock{mutex_};
+    course_books_ = std::move(ids);
+}
+
+std::vector<std::string> LearnState::take_course_books() {
+    std::lock_guard lock{mutex_};
+    return std::exchange(course_books_, {});
 }
 
 void LearnState::open_builtin() {
@@ -152,22 +163,33 @@ void LearnState::submit_answer(UiContext& ui, std::string text) {
 }
 
 void LearnState::on_run_finished(const FinishedRun& run, UiContext& ui) {
-    const auto* t = active_task();
-    if (!t || t->kind != learn::TaskKind::graph || !run.ok || !run.path || *run.path != learn::work_path(dir_, t->id, variant())) return;
+    std::shared_ptr<const learn::Course> course;
+    const learn::Task* t = nullptr;
+    std::size_t generation = 0;
+    std::filesystem::path work;
+    {
+        std::lock_guard lock{mutex_};
+        course = course_;
+        t = course->find(progress_.active);
+        if (!t || t->kind != learn::TaskKind::graph) return;
+        generation = generation_;
+        work = learn::work_path(dir_, t->id, progress_.variant);
+    }
+    if (!run.ok || !run.path || *run.path != work) return;
     learn::Submission s;
     s.sig = run.sig;
     s.base_dir = run.path->parent_path();
-    run_check(ui, *t, std::move(s), {});
+    run_check(ui, *t, std::move(s), {}, generation);
 }
 
-void LearnState::run_check(UiContext& ui, const learn::Task& task, learn::Submission s, std::string answer) {
+void LearnState::run_check(UiContext& ui, const learn::Task& task, learn::Submission s, std::string answer, std::optional<std::size_t> expected) {
     std::shared_ptr<core::CancelToken> token;
     std::shared_ptr<const learn::Course> course;
     std::size_t generation = 0;
     int variant = 1;
     {
         std::lock_guard lock{mutex_};
-        if (checking_) return;
+        if (checking_ || (expected && *expected != generation_)) return;
         checking_ = true;
         message_.reset();
         token = cancel_ = std::make_shared<core::CancelToken>();
