@@ -1639,3 +1639,18 @@ TEST_CASE("the add list offers my blocks and opening a graph reports a different
     REQUIRE(found);
     CHECK(f.model->doc().blocks.front().defaults.at("db") == "-9");
 }
+
+TEST_CASE("a long block description in the add list keeps the ports line and marks the cut", "[tui][pipeline_screen][blocks][review]") {
+    PipelineFixture f{80, 24, false};
+    std::string text = "pipeline \"g\" v2\n";
+    for (int k = 1; k <= 24; ++k) text += "# Description line number " + std::to_string(k) + " of a long block comment\n";
+    text += "block wordy(db=-6) {\n    in x\n    out y\n    node g = gain(db=$db)\n    x -> g -> y\n}\nnode s = samples(values=\"1 2 3 4\", rate=8)\n";
+    REQUIRE(f.model->load_text("g", text));
+    f.h.send(ftxui::Event::Character('a'));
+    for (const char c : std::string{"wordy"}) f.h.send(ftxui::Event::Character(c));
+    const auto frame = f.h.frame();
+    CHECK_THAT(frame, ContainsSubstring("x: "));
+    CHECK_THAT(frame, ContainsSubstring("→ y: "));
+    CHECK_THAT(frame, ContainsSubstring("…"));
+    CHECK_THAT(frame, ContainsSubstring("wordy"));
+}

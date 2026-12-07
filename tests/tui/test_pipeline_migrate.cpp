@@ -40,3 +40,13 @@ TEST_CASE("opening a v2 graph shows no migration notice", "[tui-migrate]") {
     CHECK(model.migrated_from() == signals::pipeline::kSigVersion);
     CHECK_FALSE(model.take_migration_notice());
 }
+
+TEST_CASE("opening a graph whose block shadows a built-in shows a notice", "[tui-migrate][review]") {
+    PipelineModel model;
+    REQUIRE(model.load_text("t", "pipeline \"t\" v2\nblock gain(k=0) {\n    in x\n    out y\n    node g = affine(scale=2)\n    x -> g -> y\n}\n"
+                                 "node x = samples(values=\"1 2\", rate=8)\nnode c = gain()\nx -> c\n"));
+    const auto notice = model.take_migration_notice();
+    REQUIRE(notice);
+    CHECK_THAT(*notice, ContainsSubstring("gain"));
+    CHECK_FALSE(model.take_migration_notice());
+}

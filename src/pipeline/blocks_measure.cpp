@@ -93,8 +93,8 @@ void register_measure_blocks(std::vector<BlockType>& out) {
                            if (v.error().kind == core::ExprError::Kind::unknown_name) {
                                std::vector<std::string> known;
                                for (const auto& [name, value] : names) known.push_back(name);
-                               const auto near = nearest_name(v.error().token, known);
-                               return fail(tr("pipeline.error.assert_name"), fmt::arg("name", v.error().token), fmt::arg("near", near.value_or("—")));
+                               const auto suggestion = nearest_name(v.error().token, known);
+                               return fail(tr("pipeline.error.assert_name"), fmt::arg("name", v.error().token), fmt::arg("near", suggestion.value_or("—")));
                            }
                            return fail(tr("pipeline.error.assert_expr"), fmt::arg("why", describe_expr_error(v.error())));
                        }

@@ -97,3 +97,15 @@ TEST_CASE("the real table maps every old name to a parameter that exists", "[ren
         }
     }
 }
+
+TEST_CASE("an assert field is renamed when the wire into the assert names no port", "[renames][review]") {
+    auto doc = doc_of("pipeline \"r\" v1\n"
+                      "node x = samples(values=\"1 2\", rate=8)\n"
+                      "node c = check(kind=snr, tol=0)\n"
+                      "node ok = assert(expr=\"a.snr_db >= 30\")\n"
+                      "x -> c.ref\n"
+                      "x -> c.in\n"
+                      "c -> ok\n");
+    (void)apply_renames(doc, kFake);
+    CHECK(doc.nodes.at(2).params.at("expr") == "a.ratio_db >= 30");
+}

@@ -9,6 +9,8 @@
 
 #include "i18n/i18n.hpp"
 #include "io/temp_file.hpp"
+#include "pipeline/migrate.hpp"
+#include "pipeline/sig.hpp"
 
 namespace signals::learn {
 
@@ -70,6 +72,12 @@ std::filesystem::path work_path(const std::filesystem::path& config_dir, std::st
 
 std::filesystem::path solution_path(const std::filesystem::path& config_dir, std::string_view id) {
     return config_dir / "learn" / (std::string{id} + ".sig");
+}
+
+std::string in_current_format(std::string sig) {
+    const auto loaded = pipeline::load_sig(sig);
+    if (!loaded || loaded->from_version >= pipeline::kSigVersion) return sig;
+    return pipeline::write_sig(loaded->doc);
 }
 
 LoadedProgress load_progress(const std::filesystem::path& file) {

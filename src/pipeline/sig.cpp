@@ -560,18 +560,23 @@ std::string node_line(const NodeDecl& n, std::size_t id_width, const PipelineDoc
     return "node " + n.id + std::string(id_width - n.id.size(), ' ') + " = " + n.type + "(" + args + ")" + (n.bypass ? " bypass" : "");
 }
 
+constexpr std::size_t kHintLength = 64;
+
 std::size_t distance(std::string_view a, std::string_view b) {
-    const auto n = a.size(), m = b.size();
-    std::vector<std::vector<std::size_t>> d(n + 1, std::vector<std::size_t>(m + 1));
-    for (std::size_t i = 0; i <= n; ++i) d[i][0] = i;
-    for (std::size_t j = 0; j <= m; ++j) d[0][j] = j;
-    for (std::size_t i = 1; i <= n; ++i)
+    const auto m = b.size();
+    std::vector<std::size_t> before(m + 1), previous(m + 1), current(m + 1);
+    for (std::size_t j = 0; j <= m; ++j) previous[j] = j;
+    for (std::size_t i = 1; i <= a.size(); ++i) {
+        current[0] = i;
         for (std::size_t j = 1; j <= m; ++j) {
             const std::size_t cost = a[i - 1] == b[j - 1] ? 0 : 1;
-            d[i][j] = std::min({d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost});
-            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i][j] = std::min(d[i][j], d[i - 2][j - 2] + 1);
+            current[j] = std::min({previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost});
+            if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) current[j] = std::min(current[j], before[j - 2] + 1);
         }
-    return d[n][m];
+        std::swap(before, previous);
+        std::swap(previous, current);
+    }
+    return previous[m];
 }
 
 core::Error set_error(std::string message) { return {core::Errc::invalid_argument, std::move(message)}; }
@@ -790,8 +795,10 @@ void remove_node(PipelineDoc& doc, std::string_view id) {
 
 std::optional<std::string> nearest_name(std::string_view name, const std::vector<std::string>& candidates) {
     std::optional<std::string> best;
+    if (name.size() > kHintLength) return best;
     std::size_t best_distance = std::max<std::size_t>(1, (name.size() + 2) / 3) + 1;
     for (const auto& c : candidates) {
+        if (c.size() > kHintLength || (c.size() > name.size() ? c.size() - name.size() : name.size() - c.size()) >= best_distance) continue;
         const auto d = distance(name, c);
         if (d < best_distance) {
             best_distance = d;

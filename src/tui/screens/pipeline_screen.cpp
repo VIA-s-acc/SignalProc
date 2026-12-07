@@ -513,14 +513,13 @@ std::vector<Command> PipelineScreen::add_entries() const {
     return all;
 }
 
-void PipelineScreen::own_block_about(const pipeline::BlockDef& def, const pipeline::PipelineDoc& doc, int width, ftxui::Elements& out) const {
-    using namespace ftxui;
-    const auto& th = ui_.theme;
+void PipelineScreen::own_block_about(const pipeline::BlockDef& def, const pipeline::PipelineDoc& doc, int width, std::vector<std::string>& about,
+                                     std::vector<std::string>& ports_lines) const {
     for (const auto& line : def.comments.above) {
         std::string_view text = line;
         if (text.starts_with('#')) text.remove_prefix(1);
         if (text.starts_with(' ')) text.remove_prefix(1);
-        for (const auto& part : wrap_words(std::string{text}, width)) out.push_back(ftxui::text(part) | fg(th.fg, ui_));
+        for (auto& part : wrap_words(std::string{text}, width)) about.push_back(std::move(part));
     }
     const auto types = pipeline::own_block_types(doc);
     if (const auto t = std::ranges::find(types, def.name, &pipeline::BlockType::id); t != types.end()) {
@@ -529,7 +528,7 @@ void PipelineScreen::own_block_about(const pipeline::BlockDef& def, const pipeli
             for (const auto& p : list) s += (s.empty() ? "" : ", ") + p.name + ": " + std::string{pipeline::to_string(p.type)};
             return s.empty() ? std::string{"—"} : s;
         };
-        for (const auto& line : wrap_words(ports(t->inputs) + " → " + ports(t->outputs), width)) out.push_back(ftxui::text(line) | fg(th.dim, ui_));
+        for (auto& line : wrap_words(ports(t->inputs) + " → " + ports(t->outputs), width)) ports_lines.push_back(std::move(line));
     }
 }
 
@@ -597,25 +596,36 @@ ftxui::Element PipelineScreen::add_panel(int width, int height) {
                               text(found[k]->id) | fg(th.dim, ui_)}) |
                         reflect(add_rows_[k].second));
     }
-    Elements about;
+    std::vector<std::string> description, port_lines;
     const auto picked = found.empty() ? std::string{} : found[std::min(pick_, found.size() - 1)]->id;
     if (const auto* own = pipeline::find_own_block(model_->doc(), picked)) {
-        own_block_about(*own, model_->doc(), width, about);
+        own_block_about(*own, model_->doc(), width, description, port_lines);
     } else if (picked.starts_with(kLibraryPrefix)) {
         pipeline::PipelineDoc library;
         library.blocks = library_;
-        if (const auto* lib = pipeline::find_own_block(library, std::string_view{picked}.substr(kLibraryPrefix.size()))) own_block_about(*lib, library, width, about);
+        if (const auto* lib = pipeline::find_own_block(library, std::string_view{picked}.substr(kLibraryPrefix.size())))
+            own_block_about(*lib, library, width, description, port_lines);
     } else if (!found.empty())
         if (const auto* type = pipeline::find_block_type(found[std::min(pick_, found.size() - 1)]->id)) {
             if (const auto purpose = tr_opt("pipeline.about." + type->id))
-                for (const auto& line : wrap_words(*purpose, width)) about.push_back(text(line) | fg(th.fg, ui_));
+                for (auto& line : wrap_words(*purpose, width)) description.push_back(std::move(line));
             auto ports = [](const std::vector<pipeline::PortSpec>& list) {
                 std::string s;
                 for (const auto& p : list) s += (s.empty() ? "" : ", ") + p.name + ": " + std::string{pipeline::to_string(p.type)};
                 return s.empty() ? std::string{"—"} : s;
             };
-            for (const auto& line : wrap_words(ports(type->inputs) + " → " + ports(type->outputs), width)) about.push_back(text(line) | fg(th.dim, ui_));
+            for (auto& line : wrap_words(ports(type->inputs) + " → " + ports(type->outputs), width)) port_lines.push_back(std::move(line));
         }
+    const int room = std::max(1, height - static_cast<int>(rows.size()) - 3 - 1);
+    if (static_cast<int>(port_lines.size()) > room) port_lines.resize(static_cast<std::size_t>(room));
+    const auto keep = static_cast<std::size_t>(room - static_cast<int>(port_lines.size()));
+    if (description.size() > keep) {
+        description.resize(keep);
+        if (!description.empty()) description.back() = ellipsize(description.back(), std::max(1, width - 2), ascii) + (ascii ? " ..." : " …");
+    }
+    Elements about;
+    for (const auto& line : description) about.push_back(text(line) | fg(th.fg, ui_));
+    for (const auto& line : port_lines) about.push_back(text(line) | fg(th.dim, ui_));
     const int budget = std::max(3, height - static_cast<int>(rows.size()) - static_cast<int>(about.size()) - 1);
     const auto follow = pick_ != add_follow_ ? std::optional{pick_} : std::nullopt;
     add_follow_ = pick_;

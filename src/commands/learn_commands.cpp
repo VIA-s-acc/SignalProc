@@ -144,6 +144,7 @@ private:
             err << c.error().message << '\n';
             return false;
         }
+        own_files_ = std::move(*files);
         own_course_ = std::move(*c);
         course_ = &*own_course_;
         return true;
@@ -304,7 +305,7 @@ private:
             const auto keep = solution_path(config_dir(), t.id);
             std::error_code ec;
             std::filesystem::create_directories(keep.parent_path(), ec);
-            if (auto w = io::write_file_atomic(keep, *s.sig); !w) err << w.error().message << '\n';
+            if (auto w = io::write_file_atomic(keep, in_current_format(*s.sig)); !w) err << w.error().message << '\n';
         }
         if (!save(err)) return 1;
         const auto& goals = t.text().goals;
@@ -391,11 +392,11 @@ private:
     int lint(std::ostream& out) const {
         std::vector<int> variants;
         for (int v = 1; v <= lint_variants_; ++v) variants.push_back(v);
-        const auto issues = lint_course(*course_, variants);
+        const auto issues = lint_course(*course_, variants, own_course_ ? &own_files_ : &builtin_course_files());
         std::size_t errors = book_errors_.size();
         for (const auto& e : book_errors_) out << e << "\n";
         for (const auto& i : issues) {
-            out << i.task << ": " << (i.warning ? say("learn.lint.warning") + ": " : std::string{}) << i.message << "\n";
+            out << i.task << ": " << (i.where.empty() ? std::string{} : i.where + ": ") << (i.warning ? say("learn.lint.warning") + ": " : std::string{}) << i.message << "\n";
             errors += !i.warning;
         }
         out << say(errors == 0 ? "cli.learn.lint_ok" : "cli.learn.lint_bad", fmt::arg("tasks", course_->size()), fmt::arg("issues", errors)) << "\n";
@@ -411,6 +412,7 @@ private:
     bool json_ = false, yes_ = false;
     const Course* course_ = nullptr;
     std::optional<Course> own_course_;
+    FileMap own_files_;
     Progress progress_;
     int variant_used_ = 1;
 };

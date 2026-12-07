@@ -2,6 +2,8 @@
 
 #include "pipeline/migrate.hpp"
 
+#include <algorithm>
+
 #include <fmt/format.h>
 
 #include "core/expr.hpp"
@@ -15,6 +17,16 @@
 namespace signals::learn {
 
 namespace {
+
+std::string locate(const FileMap* files, const std::string& file, const std::string& needle, const std::string& fallback) {
+    if (!files) return {};
+    const auto it = files->find(file);
+    if (it == files->end()) return {};
+    auto at = it->second.find(needle);
+    if (at == std::string::npos) at = it->second.find(fallback);
+    if (at == std::string::npos) return file;
+    return file + ":" + std::to_string(1 + std::count(it->second.begin(), it->second.begin() + static_cast<std::ptrdiff_t>(at), '\n'));
+}
 
 template <class... Args>
 std::string say(std::string_view key, Args&&... args) {
@@ -82,7 +94,7 @@ void lint_answer(const Task& t, int variant, std::vector<LintIssue>& out) {
 
 }  // namespace
 
-std::vector<LintIssue> lint_task(const Task& t, std::span<const int> variants) {
+std::vector<LintIssue> lint_task(const Task& t, std::span<const int> variants, const FileMap* files) {
     std::vector<LintIssue> out;
     bool old_format = false;
     const auto check_format = [&](const std::string& sig) {
@@ -95,12 +107,15 @@ std::vector<LintIssue> lint_task(const Task& t, std::span<const int> variants) {
     if (old_format) out.push_back({t.id, say("learn.lint.old_format"), true});
     for (const auto& rename : t.old_names) out.push_back({t.id, say("learn.lint.old_name", fmt::arg("rename", rename)), true});
     for (const auto& id : t.theory)
-        if (!theory::find_section(id) && !theory::find_card(id)) out.push_back({t.id, say("learn.lint.no_section", fmt::arg("id", id))});
+        if (!theory::find_section(id) && !theory::find_card(id))
+            out.push_back({t.id, say("learn.lint.no_section", fmt::arg("id", id)), false, locate(files, t.path + "/task.toml", "\"" + id + "\"", id)});
     for (const auto* text : {&t.ru, &t.en}) {
+        const auto file = t.path + (text == &t.ru ? "/ru.md" : "/en.md");
         if (!placeholders(text->title).empty()) out.push_back({t.id, say("learn.lint.title_placeholder")});
         if (text->title.empty() || text->statement.empty() || text->solution.empty() || text->hints.empty())
             out.push_back({t.id, say("learn.lint.text_parts")});
-        for (const auto& ref : theory::unresolved_refs(all_text(*text))) out.push_back({t.id, say("learn.lint.no_section", fmt::arg("id", ref))});
+        for (const auto& ref : theory::unresolved_refs(all_text(*text)))
+            out.push_back({t.id, say("learn.lint.no_section", fmt::arg("id", ref)), false, locate(files, file, "#" + ref, ref)});
     }
     if (t.ru.hints.size() != t.en.hints.size()) out.push_back({t.id, say("learn.lint.hint_count")});
     for (int variant : variants) {
@@ -112,13 +127,14 @@ std::vector<LintIssue> lint_task(const Task& t, std::span<const int> variants) {
     return out;
 }
 
-std::vector<LintIssue> lint_course(const Course& c, std::span<const int> variants) {
+std::vector<LintIssue> lint_course(const Course& c, std::span<const int> variants, const FileMap* files) {
     std::vector<LintIssue> out;
     for (const auto& ch : c.chapters) {
         for (const auto& id : ch.theory)
-            if (!theory::find_section(id) && !theory::find_card(id)) out.push_back({ch.path, say("learn.lint.no_section", fmt::arg("id", id))});
+            if (!theory::find_section(id) && !theory::find_card(id))
+                out.push_back({ch.path, say("learn.lint.no_section", fmt::arg("id", id)), false, locate(files, ch.path + "/chapter.toml", "\"" + id + "\"", id)});
         for (const auto& t : ch.tasks) {
-            auto issues = lint_task(t, variants);
+            auto issues = lint_task(t, variants, files);
             out.insert(out.end(), issues.begin(), issues.end());
         }
     }

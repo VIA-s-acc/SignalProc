@@ -192,3 +192,12 @@ TEST_CASE("set on a node checks its other params with variables substituted", "[
     CHECK(ok);
     CHECK_FALSE(apply_set(doc, "x.rate=fast"));
 }
+
+TEST_CASE("a hint for a huge unknown variable name stays cheap", "[vars][review]") {
+    const std::string declared(12000, 'a'), used(12000, 'b');
+    const auto text = "pipeline \"h\" v2\nlet " + declared + " = 1\nnode g = gain(db=$" + used + ")\n";
+    const auto start = std::chrono::steady_clock::now();
+    const auto graph = build_graph(doc_of(text), ".");
+    CHECK_FALSE(graph);
+    CHECK(std::chrono::steady_clock::now() - start < test::time_budget(std::chrono::milliseconds{200}));
+}

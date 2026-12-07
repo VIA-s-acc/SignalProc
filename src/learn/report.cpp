@@ -70,7 +70,10 @@ std::string progress_report(const Course& c, const Progress& p, std::string_view
                 }
             }
             if (graph)
-                if (auto g = graph(t.id)) out += "\n" + say("learn.report.graph") + "\n\n```sig\n" + *g + (g->ends_with('\n') ? "" : "\n") + "```\n";
+                if (auto kept = graph(t.id)) {
+                    const auto g = in_current_format(std::move(*kept));
+                    out += "\n" + say("learn.report.graph") + "\n\n```sig\n" + g + (g.ends_with('\n') ? "" : "\n") + "```\n";
+                }
         }
     if (!open.empty()) out += "\n## " + say("learn.report.open") + "\n\n" + open;
     return out;

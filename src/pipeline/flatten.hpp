@@ -1,6 +1,7 @@
 #pragma once
 
 #include <expected>
+#include <filesystem>
 #include <map>
 #include <optional>
 #include <span>
@@ -17,6 +18,7 @@ namespace signals::pipeline {
 
 struct Scope {
     std::map<std::string, std::string, std::less<>> values;
+    std::map<std::string, std::filesystem::path, std::less<>> origins = {};
 };
 
 struct FlattenOptions {

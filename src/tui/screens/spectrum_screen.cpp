@@ -389,11 +389,11 @@ ftxui::Element SpectrumScreen::cursor_panel_body(const SpectrogramData* s, const
                   row("tui.spectrum.frequency", format_si(f, tr("unit.hz"))), row("tui.spectrum.note", note_text(f)),
                   row("tui.spectrum.level", level_text(level_at_db(*s, t, f)))};
     if (sel && !sel->peaks.empty()) {
-        const auto* near = &sel->peaks.front();
+        const auto* closest = &sel->peaks.front();
         for (const auto& p : sel->peaks)
-            if (std::abs(std::log(sel->f[p.index] / f)) < std::abs(std::log(sel->f[near->index] / f))) near = &p;
-        const double pf = sel->f[near->index];
-        rows.push_back(row("tui.spectrum.near_peak", format_si(pf, tr("unit.hz")) + " " + core::note_of(pf).name + " · " + format_fixed(sel->db[near->index], 1) + " " + tr("unit.db")));
+            if (std::abs(std::log(sel->f[p.index] / f)) < std::abs(std::log(sel->f[closest->index] / f))) closest = &p;
+        const double pf = sel->f[closest->index];
+        rows.push_back(row("tui.spectrum.near_peak", format_si(pf, tr("unit.hz")) + " " + core::note_of(pf).name + " · " + format_fixed(sel->db[closest->index], 1) + " " + tr("unit.db")));
     }
     return vbox(std::move(rows));
 }

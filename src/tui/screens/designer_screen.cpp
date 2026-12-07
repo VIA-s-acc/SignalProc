@@ -127,19 +127,19 @@ ftxui::Element DesignerScreen::roots_panel(const DesignerData* d, const Designer
     ZPlaneSpec spec;
     spec.hits = hits_;
     if (d) {
-        double far = 1;
+        double reach = 1;
         const auto& s = model_->split();
         spec.markers.push_back({{-1.0, 0.0}, "◉", th.trace[0], -1});
         spec.minus_one_label = fmt::format(fmt::runtime(tr("tui.designer.minus_one")), fmt::arg("h", s.zeros_h0), fmt::arg("f", 2 * d->p - s.zeros_h0));
         for (std::size_t g = 0; g < d->f.groups.size(); ++g) {
             const auto& grp = d->f.groups[g];
             const std::complex<double> z{static_cast<double>(grp.root.re), static_cast<double>(grp.root.im)};
-            far = std::max(far, std::abs(z));
+            reach = std::max(reach, std::abs(z));
             const bool in_h0 = g < s.group_in_h0.size() && s.group_in_h0[g];
             spec.markers.push_back({z, in_h0 ? "●" : "○", in_h0 ? th.trace[0] : f0_color, static_cast<int>(g)});
             if (grp.conjugate_pair) spec.markers.push_back({std::conj(z), in_h0 ? "●" : "○", in_h0 ? th.trace[0] : f0_color, static_cast<int>(g)});
         }
-        spec.extent = std::max(1.5, 1.1 * far);
+        spec.extent = std::max(1.5, 1.1 * reach);
         zview_.apply(spec);
         shown_roots_ = zplane_export("roots", tr("tui.export.roots"), spec, th,
                                      {{"●", tr("tui.designer.in_h0")}, {"○", tr("tui.designer.in_f0")}, {"◉", "z = −1"}});
@@ -503,10 +503,10 @@ Axis DesignerScreen::plot_axis(std::string_view id) const {
 }
 
 double DesignerScreen::zplane_base(const DesignerData* d) const {
-    double far = 1;
+    double reach = 1;
     if (d)
-        for (const auto& g : d->f.groups) far = std::max(far, std::abs(std::complex<double>{static_cast<double>(g.root.re), static_cast<double>(g.root.im)}));
-    return std::max(1.5, 1.1 * far);
+        for (const auto& g : d->f.groups) reach = std::max(reach, std::abs(std::complex<double>{static_cast<double>(g.root.re), static_cast<double>(g.root.im)}));
+    return std::max(1.5, 1.1 * reach);
 }
 
 ftxui::Box DesignerScreen::area(std::string_view id) const {

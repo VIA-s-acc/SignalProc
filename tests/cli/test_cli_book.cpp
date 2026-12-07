@@ -90,6 +90,7 @@ TEST_CASE("learn lint finds the course's own book and catches a link to a missin
     const auto bad = run({"learn", "--course", copy.string(), "--progress", progress, "lint", "--variants", "1"});
     CHECK(bad.code == 1);
     CHECK(bad.out.find("mini:nope") != std::string::npos);
+    CHECK(bad.out.find("01-windows/chapter.toml:2") != std::string::npos);
     std::ofstream{copy / "course.toml"} << "id = \"booked\"\ntitle = \"Курс\"\nbooks = [\"../no-such-book\"]\n";
     std::ofstream{copy / "01-windows" / "chapter.toml"} << "title = \"Окна\"\n";
     const auto lost = run({"learn", "--course", copy.string(), "--progress", progress, "lint", "--variants", "1"});

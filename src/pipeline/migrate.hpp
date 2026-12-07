@@ -18,6 +18,7 @@ struct Loaded {
     PipelineDoc doc;
     int from_version = kSigVersion;
     std::vector<std::string> notes;
+    std::vector<std::string> warnings = {};
 };
 
 using LibraryCache = std::map<std::filesystem::path, std::vector<BlockDef>>;

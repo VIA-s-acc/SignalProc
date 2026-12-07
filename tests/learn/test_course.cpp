@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <algorithm>
 
 #include <filesystem>
 #include <fstream>
@@ -82,4 +83,24 @@ TEST_CASE("a course can carry its book inside its own folder", "[learn][course]"
     REQUIRE(course);
     CHECK(course->size() == 1);
     CHECK(course_book_dirs(*course, dir).front() == (dir / "book").lexically_normal());
+}
+
+TEST_CASE("lint names the file and line of a broken section link", "[learn][course][review]") {
+    auto files = read_course_dir(signals::test::learn_fixture("mini"));
+    REQUIRE(files.has_value());
+    auto& toml = files->at("01-basics/01-sum/task.toml");
+    toml.replace(toml.find("lti-convolution"), 15, "no-such-section");
+    const auto toml_line = 1 + std::count(toml.begin(), toml.begin() + static_cast<std::ptrdiff_t>(toml.find("no-such-section")), '\n');
+    auto& md = files->at("02-more/01-delayed/ru.md");
+    md += "\nСм. {#nowhere}.\n";
+    const auto md_line = 1 + std::count(md.begin(), md.begin() + static_cast<std::ptrdiff_t>(md.find("{#nowhere}")), '\n');
+    auto course = load_course(*files);
+    REQUIRE(course.has_value());
+    const auto issues = lint_course(*course, std::vector<int>{1}, &*files);
+    const auto where = [&](std::string_view id) {
+        const auto it = std::ranges::find_if(issues, [&](const LintIssue& i) { return i.message.find(id) != std::string::npos; });
+        return it == issues.end() ? std::string{} : it->where;
+    };
+    CHECK(where("no-such-section") == "01-basics/01-sum/task.toml:" + std::to_string(toml_line));
+    CHECK(where("nowhere") == "02-more/01-delayed/ru.md:" + std::to_string(md_line));
 }

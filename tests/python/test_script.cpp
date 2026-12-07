@@ -374,3 +374,11 @@ TEST_CASE("variables are assigned at the top of the script", "[py-script]") {
     CHECK(vars < s->text.find("HERE = Path"));
     CHECK(script_for(kTiny, "tiny")->text.find("GRAPH") == std::string::npos);
 }
+
+TEST_CASE("signals python reports a v1 graph that a --set value breaks", "[py-script][review]") {
+    const auto sig = write_sig("python-broken-set.sig", "pipeline \"o\" v1\nnode x = samples(values=\"1 2 3 4\", rate=8)\nnode e = export(path=\"a.csv\")\nx -> e\n");
+    auto [code, out, err] = signals::test::run_cli({"signals", "python", sig.string(), "--set", "e.path=a\nb.csv"});
+    CHECK(code == 1);
+    CHECK(err.find("python-broken-set.sig") != std::string::npos);
+    CHECK(err.find("bad_alloc") == std::string::npos);
+}

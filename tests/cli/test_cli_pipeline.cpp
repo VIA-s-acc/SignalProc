@@ -560,3 +560,44 @@ TEST_CASE("seeded noise and dither give the pinned samples of the Windows CI ste
     CHECK(probes.at("w").at("values") == nlohmann::json::parse("[[-0.04520348258180983, -0.4438112180588447, -0.2856173093236448, 0.787991230653915]]"));
     CHECK(probes.at("d").at("values") == nlohmann::json::parse("[[-0.046875, -0.4375, -0.2890625, 0.7890625]]"));
 }
+
+TEST_CASE("plain watch skips a half-written file and a file of comments only", "[cli-watch][review]") {
+    const auto dir = fresh_dir("cli-watch-partial-text");
+    const auto sig = write_sig(dir, kWatched);
+    const auto npz = dir / "y.npz";
+    auto empty_header = signals::tr("pipeline.cli.header");
+    empty_header.replace(empty_header.find("{name}"), 6, "—");
+    empty_header.replace(empty_header.find("{nodes}"), 7, "0");
+    const auto out = watch_json({"signals", "run", sig.string(), "--watch", "--npz", npz.string()}, [&] {
+        wait_for([&] { return std::filesystem::exists(npz); });
+        { std::ofstream truncated{sig, std::ios::binary | std::ios::trunc}; }
+        std::this_thread::sleep_for(std::chrono::milliseconds{900});
+        write_sig(dir, "# being written\n");
+        std::this_thread::sleep_for(std::chrono::milliseconds{900});
+        const auto before = std::filesystem::last_write_time(npz);
+        write_sig(dir, std::string{kWatched}.replace(std::string{kWatched}.find("-6"), 2, "-12"));
+        for (int k = 0; k < 25 && std::filesystem::last_write_time(npz) == before; ++k) std::this_thread::sleep_for(std::chrono::milliseconds{400});
+    });
+    INFO(out);
+    CHECK(out.find(empty_header) == std::string::npos);
+}
+
+TEST_CASE("watch json skips a file of comments only", "[cli-watch][review]") {
+    const auto dir = fresh_dir("cli-watch-comments");
+    const auto sig = write_sig(dir, kWatched);
+    const auto npz = dir / "y.npz";
+    const auto out = watch_json({"signals", "run", sig.string(), "--watch", "--json", "--npz", npz.string()}, [&] {
+        wait_for([&] { return std::filesystem::exists(npz); });
+        write_sig(dir, "# being written\n");
+        std::this_thread::sleep_for(std::chrono::milliseconds{900});
+        const auto before = std::filesystem::last_write_time(npz);
+        write_sig(dir, std::string{kWatched}.replace(std::string{kWatched}.find("-6"), 2, "-12"));
+        for (int k = 0; k < 25 && std::filesystem::last_write_time(npz) == before; ++k) std::this_thread::sleep_for(std::chrono::milliseconds{400});
+    });
+    for (const auto& line : lines_of(out)) {
+        INFO(line);
+        const auto j = nlohmann::json::parse(line);
+        CHECK(j.value("pipeline", std::string{}) == "w");
+        CHECK_FALSE(j.value("nodes", nlohmann::json::array()).empty());
+    }
+}

@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <sstream>
 #include <string>
 
 #include "i18n/i18n.hpp"
@@ -340,3 +341,35 @@ TEST_CASE("review 7: updating from the library brings new callees", "[tui][pipel
     CHECK(pipeline::find_own_block(m.doc(), "helper"));
 }
 
+
+TEST_CASE("an edit inside a block cleans the probes of its bypassed calls", "[tui][pipeline-blocks][review]") {
+    auto m = loaded(std::string{"pipeline \"p\" v2\nblock F {\n    in x\n    out y\n    node h0 = gain(db=-3)\n    node h1 = gain(db=-1)\n    x -> h0 -> y\n    x -> h1\n}\n"} + kSrc +
+                    "node c1 = F()\nnode c2 = F()\ns -> c1\ns -> c2\nprobe c2/h1 as \"inner\"\n");
+    REQUIRE(m.toggle_bypass("c2"));
+    REQUIRE(m.enter("c1"));
+    m.remove_node("h1");
+    CHECK(std::ranges::none_of(m.doc().probes, [](const pipeline::ProbeDecl& p) { return p.at.node == "c2/h1"; }));
+    (void)m.leave();
+    CHECK(m.toggle_bypass("c2"));
+    CHECK_FALSE(m.problem());
+}
+
+TEST_CASE("save as into another folder rebases use paths and paths inside the file's blocks", "[tui][pipeline-blocks][review]") {
+    const auto dir = std::filesystem::temp_directory_path() / "signals-review-save-as";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir / "lib");
+    std::ofstream{dir / "lib" / "lib.sig"} << "pipeline \"l\" v2\nblock twice {\n    in x\n    out y\n    node g = gain(db=6)\n    x -> g -> y\n}\n";
+    auto m = loaded(std::string{"pipeline \"p\" v2\nuse \"lib/lib.sig\"\nblock src {\n    out y\n    node w = samples(values=\"1 2 3\", rate=8)\n"
+                                "    node c = coeffs_file(path=\"data/c.npz\")\n    w -> y\n}\nnode a = src()\nnode t = twice()\na -> t\nprobe t as \"t\"\n"},
+                    dir);
+    REQUIRE(m.save(dir / "sub" / "out.sig"));
+    std::ifstream in{dir / "sub" / "out.sig"};
+    std::stringstream text;
+    text << in.rdbuf();
+    CHECK_THAT(text.str(), ContainsSubstring("use \"../lib/lib.sig\""));
+    CHECK_THAT(text.str(), ContainsSubstring("path=\"../data/c.npz\""));
+    PipelineModel again;
+    const auto ok = again.load(dir / "sub" / "out.sig");
+    INFO((ok ? std::string{} : ok.error().message));
+    CHECK(ok);
+}

@@ -234,10 +234,10 @@ Result<Zpk> iir_design(const IirSpec& spec) {
 
 std::vector<Sos> zpk_to_sos(const Zpk& zpk) {
     std::vector<C> zeros = zpk.z, poles = zpk.p;
-    auto take_group = [](std::vector<C>& v, C near) {
+    auto take_group = [](std::vector<C>& v, C target) {
         std::vector<C> out;
         if (v.empty()) return out;
-        const auto it = std::ranges::min_element(v, {}, [&](C x) { return std::abs(x - near); });
+        const auto it = std::ranges::min_element(v, {}, [&](C x) { return std::abs(x - target); });
         const C first = *it;
         v.erase(it);
         out.push_back(first);

@@ -1,10 +1,10 @@
 # import: import math
-def loudness(x, window, hop):
-    frames = x.shape[1]
-    length = min(window, frames)
+def loudness(x, frame, hop):
+    size = x.shape[1]
+    length = min(frame, size)
     count, loudest, total = 0, 0.0, 0.0
     start = 0
-    while frames > 0 and start + length <= frames:
+    while size > 0 and start + length <= size:
         power = 0.0
         for row in x:
             for v in row[start : start + length]:

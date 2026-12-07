@@ -31,8 +31,8 @@ def _pitch_median(f0):
     return 0.0 if not voiced else voiced[h] if len(voiced) % 2 else 0.5 * (voiced[h - 1] + voiced[h])
 
 
-def pitch(x, fs, frame, hop, fmin, fmax, threshold):
-    w, tau_min, top = frame // 2, max(1, math.floor(fs / fmax)), math.ceil(fs / fmin)
+def pitch(x, fs, frame, hop, min_hz, max_hz, threshold):
+    w, tau_min, top = frame // 2, max(1, math.floor(fs / max_hz)), math.ceil(fs / min_hz)
     count = (x.shape[1] - frame) // hop + 1 if x.shape[1] >= frame else 0
     report, tracks = {}, np.zeros((x.shape[0], count))
     for ch, row in enumerate(x):
