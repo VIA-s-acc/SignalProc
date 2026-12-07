@@ -108,9 +108,9 @@ void SignalScreen::ask_mark(std::optional<double> at) {
     if (!d || !ui_.session || !ui_.ask_text) return;
     const double t = at.value_or(model_->cursor_a().value_or((model_->view_begin() + model_->view_end()) / 2));
     auto marks = ui_.session->marks(d->path);
-    const double near = (model_->view_end() - model_->view_begin()) / std::max(1, wave_columns());
+    const double tolerance = valid(wave_boxes_[0]) ? (model_->view_end() - model_->view_begin()) / wave_columns() : 0.0;
     auto hit = std::ranges::min_element(marks, {}, [&](const SessionMark& m) { return std::abs(m.at - t); });
-    const bool existing = hit != marks.end() && std::abs(hit->at - t) <= near;
+    const bool existing = hit != marks.end() && std::abs(hit->at - t) <= tolerance;
     const auto prompt = fmt::format(fmt::runtime(tr(existing ? "tui.signal.mark.edit_prompt" : "tui.signal.mark.prompt")), fmt::arg("time", format_number(existing ? hit->at : t, 6)));
     ui_.ask_text(prompt, existing ? hit->text : std::string{}, [this, path = d->path, t, existing, where = existing ? hit->at : t](std::string text) {
         auto list = ui_.session->marks(path);

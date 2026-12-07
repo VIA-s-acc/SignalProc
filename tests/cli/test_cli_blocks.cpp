@@ -181,3 +181,34 @@ TEST_CASE("explain finds a block in the user library", "[cli-blocks]") {
     REQUIRE(signals::pipeline::find_own_block(found->doc, "bank_level"));
     CHECK_FALSE(signals::pipeline::find_user_block("bank", env));
 }
+
+TEST_CASE("run warns when an own block shadows a built-in", "[cli-blocks][review]") {
+    const auto dir = signals::test::temp_path("cli-blocks") / "shadow";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream{dir / "g.sig"} << "pipeline \"s\" v2\nblock gain(k=0) {\n    in x\n    out y\n    node g = affine(scale=2)\n    x -> g -> y\n}\n"
+                                     "node x = samples(values=\"1 2\", rate=8)\nnode c = gain(k=2)\nx -> c\nprobe c as \"c\"\n";
+    const auto sig = (dir / "g.sig").string();
+    const auto shadow = signals::tr("pipeline.blocks.shadows");
+    const auto [code, out, err] = run({"signals", "run", sig});
+    REQUIRE(code == 0);
+    CHECK_THAT(err, ContainsSubstring(shadow.substr(0, shadow.find('{'))));
+    const auto [jcode, jout, jerr] = run({"signals", "run", sig, "--json"});
+    REQUIRE(jcode == 0);
+    const auto j = nlohmann::json::parse(jout);
+    REQUIRE(j.contains("warnings"));
+    CHECK(j.at("warnings").size() == 1);
+}
+
+TEST_CASE("sweep varies a parameter of an own block call", "[cli-blocks][review]") {
+    const auto dir = signals::test::temp_path("cli-blocks") / "sweep";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream{dir / "g.sig"} << "pipeline \"s\" v2\nblock lift(gain=0) {\n    in x\n    out y\n    node g = gain(db=$gain)\n    x -> g -> y\n}\n"
+                                     "node x = samples(values=\"1 2 3 4\", rate=8)\nnode c = lift()\nnode t = gain(db=0)\nx -> c -> t\n";
+    const auto [code, out, err] = run({"signals", "sweep", (dir / "g.sig").string(), "--vary", "c.gain=-6,0", "--measure", "t:peak", "--json"});
+    INFO(err);
+    REQUIRE(code == 0);
+    const auto j = nlohmann::json::parse(out);
+    CHECK(j.dump().find("-6") != std::string::npos);
+}

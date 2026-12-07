@@ -151,6 +151,7 @@ add_executable(signals_tests
   learn/test_migrate_course.cpp
   docs/test_doc_snippets.cpp
   docs/test_old_names.cpp
+  docs/test_reserved_names.cpp
   test_i18n_orphans.cpp
   pipeline/test_no_raw_parse.cpp
   pipeline/test_graph.cpp

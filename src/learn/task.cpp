@@ -326,11 +326,18 @@ core::Result<FileMap> read_course_dir(const std::filesystem::path& dir) {
     return files;
 }
 
+const FileMap& builtin_course_files() {
+    static const FileMap files = [] {
+        FileMap out;
+        for (std::size_t i = 0; i < kSignalsCourseCount; ++i) out[kSignalsCourse[i].name] = kSignalsCourse[i].text;
+        return out;
+    }();
+    return files;
+}
+
 const Course& builtin_course() {
     static const Course course = [] {
-        FileMap files;
-        for (std::size_t i = 0; i < kSignalsCourseCount; ++i) files[kSignalsCourse[i].name] = kSignalsCourse[i].text;
-        auto c = load_course(files);
+        auto c = load_course(builtin_course_files());
         if (!c) {
             std::cerr << c.error().message << '\n';
             return Course{};

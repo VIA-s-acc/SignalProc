@@ -173,6 +173,7 @@ private:
     int migrated_from_ = pipeline::kSigVersion;
     std::vector<std::string> migration_notes_;
     bool migration_pending_ = false;
+    std::vector<std::string> load_warnings_;
 };
 
 bool same_port(const pipeline::PortRef& a, const pipeline::PortRef& b);

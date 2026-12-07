@@ -162,8 +162,9 @@ TEST_CASE("a local block shadows a built-in with a note", "[blocks-flatten]") {
                              "node c = gain()\nx -> c\nprobe c as \"c\"\n";
     const auto loaded = load_sig(text);
     REQUIRE(loaded);
-    REQUIRE(loaded->notes.size() == 1);
-    CHECK_THAT(loaded->notes.front(), ContainsSubstring("gain"));
+    CHECK(loaded->notes.empty());
+    REQUIRE(loaded->warnings.size() == 1);
+    CHECK_THAT(loaded->warnings.front(), ContainsSubstring("gain"));
     const auto p = probes_of(text);
     const auto& y = std::get<std::vector<double>>(io::np_find(p.at("c"), "x")->data);
     CHECK(y.at(0) == 12.0);
@@ -382,4 +383,45 @@ TEST_CASE("a block body builds as a graph with its ports as nodes", "[blocks-fla
     REQUIRE(c != o->nodes.end());
     CHECK(c->type->inputs.at(0).type == PortType::coeffs);
     CHECK_FALSE(build_block_graph(loaded->doc, "missing", fs::temp_directory_path()));
+}
+
+TEST_CASE("a probe on a bypassed call shows what passes through it", "[blocks-flatten][review]") {
+    const std::string blocks = "pipeline \"b\" v2\nblock f(k=1) {\n    in x\n    out y\n    node g = gain(db=$k)\n    x -> g -> y\n    probe g as \"inner\"\n}\n"
+                               "block w {\n    in x\n    out y\n    node b = f(k=4) bypass\n    x -> b -> y\n}\n"
+                               "node x = samples(values=\"1 2 3 4\", rate=8)\n";
+    const auto top = probes_of(blocks + "node c = f(k=2) bypass\nx -> c\nprobe c as \"c\"\nprobe c.y as \"cy\"\nprobe x as \"x\"\n");
+    REQUIRE(top.contains("c"));
+    REQUIRE(top.contains("cy"));
+    CHECK(same(top.at("c"), top.at("x")));
+    CHECK_FALSE(top.contains("c/inner"));
+    const auto nested = probes_of(blocks + "node o = w()\nx -> o\nprobe o/b as \"ob\"\nprobe x as \"x\"\n");
+    REQUIRE(nested.contains("ob"));
+    CHECK(same(nested.at("ob"), nested.at("x")));
+}
+
+TEST_CASE("a used block that shadows a built-in is reported too", "[blocks-flatten][review]") {
+    const auto dir = fs::temp_directory_path() / "signals-review-shadow-use";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::ofstream{dir / "lib.sig"} << "pipeline \"l\" v2\nblock gain(db=0) {\n    in x\n    out y\n    node g = affine(scale=3)\n    x -> g -> y\n}\n";
+    const auto loaded = load_sig(std::string{"pipeline \"b\" v2\nuse \"lib.sig\"\n"} + kSource + "node c = gain()\nx -> c\n", {dir});
+    REQUIRE(loaded);
+    REQUIRE(loaded->warnings.size() == 1);
+    CHECK_THAT(loaded->warnings.front(), ContainsSubstring("gain"));
+}
+
+TEST_CASE("a path passed into a used block resolves from the file that passes it", "[blocks-flatten][review]") {
+    const auto dir = signals::test::temp_path("blocks-paths-args");
+    fs::remove_all(dir);
+    fs::create_directories(dir / "lib");
+    core::AudioBuffer tone;
+    tone.sample_rate = 8000;
+    tone.channels = {io::sine(440, 0.5, 0.0, 8000, 300)};
+    REQUIRE(io::write_wav(dir / "mine.wav", tone, {}));
+    tone.channels = {io::sine(440, 0.5, 0.0, 8000, 200)};
+    REQUIRE(io::write_wav(dir / "lib" / "a.wav", tone, {}));
+    std::ofstream{dir / "lib" / "src.sig"} << "pipeline \"src\" v2\nblock src(name=\"a.wav\") {\n    out y\n    node w = wav(path=$name)\n    w -> y\n}\n";
+    const auto p = probes_of("pipeline \"b\" v2\nuse \"lib/src.sig\"\nnode mine = src(name=\"mine.wav\")\nnode own = src()\nprobe mine as \"mine\"\nprobe own as \"own\"\n", dir);
+    CHECK(std::get<std::vector<double>>(io::np_find(p.at("mine"), "x")->data).size() == 300);
+    CHECK(std::get<std::vector<double>>(io::np_find(p.at("own"), "x")->data).size() == 200);
 }

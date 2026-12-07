@@ -191,8 +191,11 @@ core::Result<SweepResult> run_sweep(const PipelineDoc& doc, const std::filesyste
         const auto node = find_node(axis.node);
         if (node == doc.nodes.end())
             return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("pipeline.set.unknown_node")), fmt::arg("node", axis.node)));
-        const auto* type = find_block_type(node->type);
-        if (!type || std::none_of(type->params.begin(), type->params.end(), [&](const ParamSpec& p) { return p.name == axis.param; }))
+        const auto* own = find_own_block(doc, node->type);
+        const auto* type = own ? nullptr : find_block_type(node->type);
+        const bool known = own ? own->defaults.contains(axis.param)
+                               : type && std::any_of(type->params.begin(), type->params.end(), [&](const ParamSpec& p) { return p.name == axis.param; });
+        if (!known)
             return core::make_error(core::Errc::invalid_argument,
                                     fmt::format(fmt::runtime(tr("pipeline.sweep.unknown_param")), fmt::arg("node", axis.node), fmt::arg("param", axis.param)));
     }

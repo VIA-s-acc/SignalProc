@@ -296,3 +296,23 @@ TEST_CASE("review 9: rename on a graph without variables stays quiet", "[tui-mar
         if (c.id == "pipeline.rename_variable") c.run();
     CHECK(screen->notice().empty());
 }
+
+TEST_CASE("t adds a new mark while the waveform is not on screen", "[tui-marks][review]") {
+    JobRunner jobs{[] {}, 0ms, true};
+    auto ui = signals::test::make_ui(80, 24);
+    ui->jobs = &jobs;
+    const auto file = signals::test::temp_path("marks-hidden-wave.toml");
+    std::filesystem::remove(file);
+    ui->session = std::make_shared<SessionStore>(file);
+    auto signal = std::make_shared<SignalModel>();
+    signal->open(signals::test::sample("test.wav"), jobs);
+    auto screen = std::make_shared<SignalScreen>(*ui, signal);
+    signals::test::Harness h{screen, 80, 21};
+    ui->ask_text = [](std::string, std::string, std::function<void(std::string)> done) { done("second"); };
+    ui->session->set_marks(signal->data()->path, {{0.2, "first"}});
+    signal->set_cursor_a(1.0);
+    h.send(ftxui::Event::Character('t'));
+    const auto marks = ui->session->marks(signal->data()->path);
+    REQUIRE(marks.size() == 2);
+    CHECK(marks.front().text == "first");
+}

@@ -97,8 +97,9 @@ std::expected<Loaded, SigError> load_sig(std::string_view text, const LoadOption
             out.doc.imported.push_back(b);
         }
     }
-    for (const auto& b : out.doc.blocks)
-        if (find_block_type(b.name)) out.notes.push_back(say("pipeline.blocks.shadows", fmt::arg("name", b.name)));
+    for (const auto* list : {&out.doc.blocks, &out.doc.imported})
+        for (const auto& b : *list)
+            if (find_block_type(b.name)) out.warnings.push_back(say("pipeline.blocks.shadows", fmt::arg("name", b.name)));
     return out;
 }
 

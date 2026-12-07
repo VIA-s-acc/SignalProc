@@ -95,6 +95,25 @@ TEST_CASE("a v1 work graph migrates when it is opened and saves as v2", "[tui][l
     CHECK(read(work).find("\" v2") != std::string::npos);
 }
 
+TEST_CASE("a check of a v1 work file keeps the solved copy in the current format", "[tui][learn_state][review]") {
+    Fixture f{"learn-state-v1-copy"};
+    f.learn->select("1.2");
+    auto v1 = learn::solution_graph(*mini().find("1.2"), 1);
+    const auto at = v1.find("\" v2");
+    REQUIRE(at != std::string::npos);
+    v1.replace(at, 4, "\" v1");
+    const auto work = learn::work_path(f.dir, "1.2", 1);
+    std::filesystem::create_directories(work.parent_path());
+    std::ofstream{work} << v1;
+    f.learn->check(*f.ui);
+    const auto v = f.learn->view();
+    REQUIRE(v.last.has_value());
+    CHECK(v.last->passed);
+    const auto kept = read(learn::solution_path(f.dir, "1.2"));
+    CHECK(kept.find("\" v2") != std::string::npos);
+    CHECK(kept.find("\" v1") == std::string::npos);
+}
+
 TEST_CASE("a pipeline run of the work graph triggers a check", "[tui][learn_state]") {
     Fixture f{"learn-state-auto"};
     f.learn->select("1.2");

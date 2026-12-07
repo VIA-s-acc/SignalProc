@@ -7,6 +7,7 @@
 
 #include "core/expr.hpp"
 #include "i18n/i18n.hpp"
+#include "pipeline/block.hpp"
 
 namespace signals::pipeline {
 namespace {
@@ -113,12 +114,17 @@ std::vector<std::string> apply_renames(PipelineDoc& doc, std::span<const Rename>
         const auto expr = node.params.find("expr");
         if (node.type != "assert" || expr == node.params.end()) continue;
         std::map<std::string, std::string, std::less<>> fields;
+        const auto* assert_type = find_block_type("assert");
+        std::string first_input = "a";
+        if (assert_type)
+            if (const auto it = std::ranges::find_if(assert_type->inputs, [](const PortSpec& p) { return !p.optional; }); it != assert_type->inputs.end()) first_input = it->name;
         for (const auto& e : doc.edges) {
             if (e.to.node != node.id) continue;
             const auto source = type_of.find(e.from.node);
             if (source == type_of.end()) continue;
+            const auto& input = e.to.port.empty() ? first_input : e.to.port;
             for (const auto& r : renames)
-                if (r.kind == Rename::Kind::field && r.block == source->second) fields.emplace(e.to.port + "." + r.from, e.to.port + "." + r.to);
+                if (r.kind == Rename::Kind::field && r.block == source->second) fields.emplace(input + "." + r.from, input + "." + r.to);
         }
         if (fields.empty()) continue;
         auto changed = rename_expr_names(expr->second, fields);

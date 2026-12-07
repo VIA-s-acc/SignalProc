@@ -122,6 +122,22 @@ TEST_CASE("learn check passes the solution and fails the start with exit 3", "[c
     CHECK(env.run({"check", "1.2", (env.dir / "missing.sig").string()}).code == 1);
 }
 
+TEST_CASE("a v1 answer is kept in the current format", "[cli][learn][review]") {
+    Env env{"cli-learn-v1-copy"};
+    auto v1 = solution_graph(mini_task("1.2"), 1);
+    const auto at = v1.find("\" v2");
+    REQUIRE(at != std::string::npos);
+    v1.replace(at, 4, "\" v1");
+    const auto old = env.dir / "old.sig";
+    std::ofstream{old} << v1;
+    REQUIRE(env.run({"check", "1.2", old.string()}).code == 0);
+    std::ifstream in{env.dir / "learn" / "1.2.sig"};
+    std::stringstream kept;
+    kept << in.rdbuf();
+    CHECK(kept.str().find("\" v2") != std::string::npos);
+    CHECK(kept.str().find("\" v1") == std::string::npos);
+}
+
 TEST_CASE("learn check --answer", "[cli][learn]") {
     Env env{"cli-learn-answer"};
     const auto a = std::stoi(draw_params(mini_task("1.1").params, "1.1", 1).at("a"));

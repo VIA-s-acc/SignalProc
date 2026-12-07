@@ -213,7 +213,7 @@ void LearnState::run_check(UiContext& ui, const learn::Task& task, learn::Submis
             const auto keep = learn::solution_path(dir_, id);
             std::error_code ec;
             std::filesystem::create_directories(keep.parent_path(), ec);
-            (void)io::write_file_atomic(keep, *s.sig);
+            (void)io::write_file_atomic(keep, learn::in_current_format(*s.sig));
         }
         save_locked();
     };

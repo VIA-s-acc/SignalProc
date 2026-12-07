@@ -97,6 +97,7 @@ using FileMap = std::map<std::string, std::string, std::less<>>;
 core::Result<Course> load_course(const FileMap& files);
 core::Result<FileMap> read_course_dir(const std::filesystem::path& dir);
 const Course& builtin_course();
+const FileMap& builtin_course_files();
 core::Result<TaskText> parse_task_text(std::string_view markdown);
 std::vector<const Task*> tasks_for_section(const Course& c, std::string_view section_id);
 std::string course_id(const Course& c, const std::filesystem::path& dir);

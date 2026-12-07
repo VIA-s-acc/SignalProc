@@ -69,11 +69,24 @@ int sig_error(std::ostream& err, const std::filesystem::path& file, const pipeli
 }
 
 void note_migration(std::ostream& err, const std::filesystem::path& file, const pipeline::Loaded& loaded) {
-    if (loaded.from_version >= pipeline::kSigVersion) return;
     const auto u = file.filename().u8string();
+    for (const auto& w : loaded.warnings) err << std::string{u.begin(), u.end()} << ": " << w << '\n';
+    if (loaded.from_version >= pipeline::kSigVersion) return;
     err << fmt::format(fmt::runtime(tr("cli.run.migrated")), fmt::arg("file", std::string{u.begin(), u.end()}), fmt::arg("from", loaded.from_version),
                        fmt::arg("to", pipeline::kSigVersion), fmt::arg("count", loaded.notes.size()))
         << '\n';
+}
+
+bool nothing_written(std::string_view text) {
+    std::size_t at = 0;
+    while (at < text.size()) {
+        const auto end = std::min(text.find('\n', at), text.size());
+        const auto line = text.substr(at, end - at);
+        const auto first = line.find_first_not_of(" \t\r\xEF\xBB\xBF");
+        if (first != std::string_view::npos && line[first] != '#') return false;
+        at = end + 1;
+    }
+    return true;
 }
 
 std::optional<pipeline::Loaded> load(const std::filesystem::path& file, std::ostream& err) {
@@ -258,7 +271,7 @@ public:
 
 private:
     int migrated_from_ = pipeline::kSigVersion;
-    std::vector<std::string> migration_notes_;
+    std::vector<std::string> migration_notes_, warnings_;
 
     int json_error(std::ostream& out, const std::filesystem::path& file, int line, const std::string& message) const {
         const auto u = std::filesystem::absolute(file).u8string();
@@ -270,24 +283,29 @@ private:
         const std::filesystem::path file{file_};
         const bool lines = watch_ && json_;
         std::optional<pipeline::PipelineDoc> doc;
-        if (lines) {
+        if (watch_) {
             const auto text = read_settled(file);
-            if (!text) return json_error(out, file, 0, fmt::format(fmt::runtime(tr("pipeline.cli.cannot_read")), fmt::arg("path", file.string())));
-            if (text->find_first_not_of(" \t\r\n") == std::string::npos) {
+            if (!text) {
+                const auto message = fmt::format(fmt::runtime(tr("pipeline.cli.cannot_read")), fmt::arg("path", file.string()));
+                return lines ? json_error(out, file, 0, message) : (report_error(err, {core::Errc::io_error, message}), 1);
+            }
+            if (nothing_written(*text)) {
                 err << tr("cli.watch.partial") << std::endl;
                 return 0;
             }
             auto parsed = pipeline::load_sig(*text, {std::filesystem::absolute(file).parent_path()});
-            if (!parsed) return json_error(out, file, parsed.error().line, parsed.error().message);
+            if (!parsed) return lines ? json_error(out, file, parsed.error().line, parsed.error().message) : sig_error(err, file, parsed.error());
             note_migration(err, file, *parsed);
             migrated_from_ = parsed->from_version;
             migration_notes_ = std::move(parsed->notes);
+            warnings_ = std::move(parsed->warnings);
             doc = std::move(parsed->doc);
         } else {
             auto loaded = load(file, err);
             if (!loaded) return 1;
             migrated_from_ = loaded->from_version;
             migration_notes_ = std::move(loaded->notes);
+            warnings_ = std::move(loaded->warnings);
             doc = std::move(loaded->doc);
         }
         for (const auto& s : sets_)
@@ -334,18 +352,19 @@ private:
         }
         if (!report_.empty())
             if (auto ok = write_run_report(report_, *doc, *graph, *result, file); !ok) return report_error(err, ok.error()), 1;
-        if (json_) print_json(*doc, *graph, *result, out, values_, lines, migrated_from_, migration_notes_);
+        if (json_) print_json(*doc, *graph, *result, out, values_, lines, migrated_from_, migration_notes_, warnings_);
         else print_text(*doc, *graph, *result, out, values_);
         return result->checks_passed ? 0 : 3;
     }
 
     static void print_json(const pipeline::PipelineDoc& doc, const pipeline::Graph& g, const pipeline::RunResult& r, std::ostream& out, std::optional<std::size_t> listed,
-                           bool one_line, int migrated_from, const std::vector<std::string>& notes) {
+                           bool one_line, int migrated_from, const std::vector<std::string>& notes, const std::vector<std::string>& warnings) {
         nlohmann::json j{{"pipeline", doc.name}, {"checks_passed", r.checks_passed}};
         if (migrated_from < pipeline::kSigVersion) {
             j["migrated_from"] = migrated_from;
             j["migration_notes"] = notes;
         }
+        if (!warnings.empty()) j["warnings"] = warnings;
         j["nodes"] = nlohmann::json::array();
         for (std::size_t i = 0; i < r.nodes.size(); ++i) {
             const auto& s = r.nodes[i];
@@ -811,7 +830,9 @@ public:
         std::string source;
         if (loaded->from_version < pipeline::kSigVersion) {
             source = pipeline::write_sig(*doc);
-            doc = pipeline::load_sig(source, {base})->doc;
+            auto again = pipeline::load_sig(source, {base});
+            if (!again) return sig_error(err, file, again.error());
+            doc = std::move(again->doc);
             graph = pipeline::build_graph(*doc, base);
             if (!graph) return sig_error(err, file, graph.error());
         } else {

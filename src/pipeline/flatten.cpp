@@ -1,6 +1,7 @@
 #include "pipeline/flatten.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdlib>
 #include <map>
 #include <optional>
@@ -332,6 +333,15 @@ std::string port_of(const std::vector<std::string>& ports, const std::string& as
     return ports.front();
 }
 
+std::filesystem::path origin_of(std::string_view value, const Scope& scope, const std::filesystem::path& written_in) {
+    if (value.size() > 1 && value.front() == '$' && value[1] != '$') {
+        const auto name = value.substr(1);
+        if (std::ranges::all_of(name, [](char c) { return std::isalnum(static_cast<unsigned char>(c)) || c == '_'; }))
+            if (const auto it = scope.origins.find(name); it != scope.origins.end()) return it->second;
+    }
+    return written_in;
+}
+
 template <class Body>
 void expand_body(Expansion& x, const Body& body, const Scope& scope, const Frame& f) {
     std::map<std::string, CallPorts, std::less<>> calls;
@@ -357,13 +367,14 @@ void expand_body(Expansion& x, const Body& body, const Scope& scope, const Frame
                 if (type)
                     if (const auto spec = std::ranges::find_if(type->params, [&](const ParamSpec& p) { return p.name == param; }); spec != type->params.end()) kind = spec->kind;
                 std::size_t depth = 0;
+                const auto origin = f.def ? origin_of(value, scope, f.def->origin) : std::filesystem::path{};
                 auto done = expander.expand(value, kind, depth);
                 if (!done) stop(line, inside(f, n.line, n.id + "." + param + ": " + done.error().message));
                 value = std::move(*done);
-                if (kind == Kind::path && f.def && !f.def->origin.empty() && !value.empty()) {
+                if (kind == Kind::path && !origin.empty() && !value.empty()) {
                     const auto p = utf8_path(value);
                     if (p.is_relative()) {
-                        const auto full = (f.def->origin.parent_path() / p).lexically_normal().generic_u8string();
+                        const auto full = (origin.parent_path() / p).lexically_normal().generic_u8string();
                         value.assign(full.begin(), full.end());
                     }
                 }
@@ -393,6 +404,7 @@ void expand_body(Expansion& x, const Body& body, const Scope& scope, const Frame
             auto renamed = outer_names(value, scope);
             if (!renamed) stop(line, inside(f, n.line, n.id + "." + key + ": " + renamed.error().message));
             inner.values.emplace(key, std::move(*renamed));
+            inner.origins.emplace(key, origin_of(value, scope, f.def ? f.def->origin : std::filesystem::path{}));
             for (auto& name : variables_in(value)) todo.push_back(std::move(name));
         }
         while (!todo.empty()) {
@@ -459,7 +471,7 @@ void expand_body(Expansion& x, const Body& body, const Scope& scope, const Frame
     for (const auto& p : body.probes) {
         ProbeDecl out = p;
         out.at = from_ref(p.at);
-        if (std::ranges::any_of(x.bypassed, [&](const std::string& b) { return out.at.node.starts_with(b + "/"); })) continue;
+        if (!x.pseudo.contains(out.at.node) && std::ranges::any_of(x.bypassed, [&](const std::string& b) { return out.at.node.starts_with(b + "/"); })) continue;
         const auto name = p.name.empty() ? ref_name(p.at) : p.name;
         out.name = f.def ? f.instance + "/" + name : name;
         grow(x, f.def ? f.call_line : p.at.line);

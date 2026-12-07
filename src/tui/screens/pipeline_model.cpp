@@ -38,7 +38,7 @@ const pipeline::NodeDecl* node_in(const std::vector<pipeline::NodeDecl>& nodes, 
 constexpr std::size_t kMaxVisits = 100000;
 constexpr std::size_t kMaxNesting = 16;
 
-std::vector<std::string> instances_of(const pipeline::PipelineDoc& doc, std::string_view name) {
+std::vector<std::string> instances_of(const pipeline::PipelineDoc& doc, std::string_view name, bool with_bypassed = false) {
     std::vector<std::string> out;
     std::vector<std::string_view> stack;
     std::size_t visits = 0;
@@ -47,7 +47,7 @@ std::vector<std::string> instances_of(const pipeline::PipelineDoc& doc, std::str
         for (const auto& n : nodes) {
             if (++visits > kMaxVisits) return;
             const auto* def = pipeline::find_own_block(doc, n.type);
-            if (!def || n.bypass || std::ranges::find(stack, def->name) != stack.end()) continue;
+            if (!def || (n.bypass && !with_bypassed) || std::ranges::find(stack, def->name) != stack.end()) continue;
             if (def->name == name) out.push_back(prefix + n.id);
             stack.push_back(def->name);
             walk(prefix + n.id + "/", def->nodes);
@@ -226,10 +226,15 @@ core::Result<void> PipelineModel::commit(pipeline::PipelineDoc next) {
 }
 
 std::optional<std::string> PipelineModel::take_migration_notice() {
-    if (!migration_pending_) return std::nullopt;
+    std::string text;
+    if (migration_pending_)
+        text = fmt::format(fmt::runtime(tr("pipeline.migrate.notice")), fmt::arg("from", migrated_from_), fmt::arg("to", pipeline::kSigVersion),
+                           fmt::arg("n", migration_notes_.size()));
+    for (const auto& w : load_warnings_) text += (text.empty() ? "" : " · ") + w;
     migration_pending_ = false;
-    return fmt::format(fmt::runtime(tr("pipeline.migrate.notice")), fmt::arg("from", migrated_from_), fmt::arg("to", pipeline::kSigVersion),
-                       fmt::arg("n", migration_notes_.size()));
+    load_warnings_.clear();
+    if (text.empty()) return std::nullopt;
+    return text;
 }
 
 void PipelineModel::accept(pipeline::Loaded loaded) {
@@ -238,6 +243,7 @@ void PipelineModel::accept(pipeline::Loaded loaded) {
     marked.clear();
     migrated_from_ = loaded.from_version;
     migration_notes_ = std::move(loaded.notes);
+    load_warnings_ = std::move(loaded.warnings);
     migration_pending_ = migrated_from_ < pipeline::kSigVersion;
     doc_ = std::move(loaded.doc);
 }
@@ -274,23 +280,30 @@ core::Result<void> PipelineModel::save(const std::filesystem::path& file) {
     const auto from = std::filesystem::weakly_canonical(std::filesystem::absolute(base_dir()), ec);
     const auto to = std::filesystem::weakly_canonical(std::filesystem::absolute(file).parent_path(), ec);
     auto next = doc_;
-    if (from != to)
-        for (auto& n : next.nodes) {
-            const auto* type = pipeline::find_block_type(n.type);
-            if (!type) continue;
-            for (const auto& spec : type->params) {
-                if (spec.kind != pipeline::ParamSpec::Kind::path) continue;
-                const auto it = n.params.find(spec.name);
-                if (it == n.params.end()) continue;
-                const auto value = pipeline::utf8_path(it->second);
-                if (value.is_absolute()) continue;
-                const auto target = std::filesystem::weakly_canonical(from / value, ec);
-                auto moved = target.lexically_relative(to);
-                if (moved.empty()) moved = target;
-                const auto text = moved.generic_u8string();
-                it->second.assign(reinterpret_cast<const char*>(text.data()), text.size());
+    if (from != to) {
+        const auto rebase = [&](std::string& path) {
+            const auto value = pipeline::utf8_path(path);
+            if (value.is_absolute()) return;
+            const auto target = std::filesystem::weakly_canonical(from / value, ec);
+            auto moved = target.lexically_relative(to);
+            if (moved.empty()) moved = target;
+            const auto text = moved.generic_u8string();
+            path.assign(reinterpret_cast<const char*>(text.data()), text.size());
+        };
+        const auto rebase_nodes = [&](std::vector<pipeline::NodeDecl>& nodes) {
+            for (auto& n : nodes) {
+                const auto* type = pipeline::find_own_block(next, n.type) ? nullptr : pipeline::find_block_type(n.type);
+                if (!type) continue;
+                for (const auto& spec : type->params) {
+                    if (spec.kind != pipeline::ParamSpec::Kind::path) continue;
+                    if (const auto it = n.params.find(spec.name); it != n.params.end()) rebase(it->second);
+                }
             }
-        }
+        };
+        rebase_nodes(next.nodes);
+        for (auto& def : next.blocks) rebase_nodes(def.nodes);
+        for (auto& use : next.uses) rebase(use.path);
+    }
     std::filesystem::create_directories(std::filesystem::absolute(file).parent_path(), ec);
     {
         std::ofstream out{file, std::ios::binary};
@@ -379,7 +392,7 @@ void PipelineModel::disconnect(const pipeline::Edge& wire) {
 void PipelineModel::remove_node(std::string_view id) {
     const auto* def = inside_block();
     if (def && !node_in(def->nodes, id)) return;
-    const auto paths = def ? instances_of(doc_, def->name) : std::vector<std::string>{};
+    const auto paths = def ? instances_of(doc_, def->name, true) : std::vector<std::string>{};
     (void)change([&](pipeline::PipelineDoc& body, pipeline::PipelineDoc& doc) -> core::Result<void> {
         pipeline::remove_node(body, id);
         if (!def) std::erase_if(doc.probes, [&](const pipeline::ProbeDecl& p) { return p.at.node.starts_with(std::string{id} + "/"); });
@@ -671,7 +684,7 @@ core::Result<std::string> PipelineModel::collapse(std::string name) {
                        std::ranges::any_of(doc_.lets, [&](const pipeline::LetDecl& l) { return l.name == name; });
     if (taken) return fail("tui.pipeline.block.name_taken", fmt::arg("name", name));
     const auto* scope_def = inside_block();
-    const auto prefixes = scope_def ? instances_of(doc_, scope_def->name) : std::vector<std::string>{std::string{}};
+    const auto prefixes = scope_def ? instances_of(doc_, scope_def->name, true) : std::vector<std::string>{std::string{}};
     std::string call;
     auto done = change([&](pipeline::PipelineDoc& body, pipeline::PipelineDoc& doc) -> core::Result<void> {
         for (const auto& id : marked)
@@ -812,7 +825,7 @@ core::Result<std::string> PipelineModel::collapse(std::string name) {
 
 core::Result<void> PipelineModel::expand(std::string_view call) {
     const auto* scope_def = inside_block();
-    const auto prefixes = scope_def ? instances_of(doc_, scope_def->name) : std::vector<std::string>{std::string{}};
+    const auto prefixes = scope_def ? instances_of(doc_, scope_def->name, true) : std::vector<std::string>{std::string{}};
     std::error_code ec;
     const auto home = std::filesystem::weakly_canonical(std::filesystem::absolute(base_dir()), ec);
     std::string first;

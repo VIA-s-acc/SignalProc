@@ -87,7 +87,7 @@ private:
     std::vector<std::string> marked_nodes() const;
     std::string graph_title() const;
     std::vector<Command> add_entries() const;
-    void own_block_about(const pipeline::BlockDef& def, const pipeline::PipelineDoc& doc, int width, ftxui::Elements& out) const;
+    void own_block_about(const pipeline::BlockDef& def, const pipeline::PipelineDoc& doc, int width, std::vector<std::string>& about, std::vector<std::string>& ports) const;
     void load_library();
     void check_library();
     void save_to_library();
