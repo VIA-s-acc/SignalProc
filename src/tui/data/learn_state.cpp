@@ -4,6 +4,7 @@
 #include <sstream>
 
 #include "core/version.hpp"
+#include <fmt/format.h>
 #include "i18n/i18n.hpp"
 #include "io/temp_file.hpp"
 #include "learn/report.hpp"
@@ -26,15 +27,51 @@ std::optional<std::string> read_file(const std::filesystem::path& p) {
 }  // namespace
 
 LearnState::LearnState(const learn::Course& course, std::filesystem::path config_dir, std::shared_ptr<PipelineModel> pipeline)
-    : course_{course}, dir_{std::move(config_dir)}, pipeline_{std::move(pipeline)} {
-    if (dir_.empty()) {
+    : course_{std::shared_ptr<const learn::Course>{&course, [](const learn::Course*) {}}}, base_{std::move(config_dir)}, pipeline_{std::move(pipeline)} {
+    if (base_.empty()) {
         memory_ = true;
-        dir_ = std::filesystem::temp_directory_path() / ("signals-learn-" + std::to_string(reinterpret_cast<std::uintptr_t>(this)));
-        return;
+        base_ = std::filesystem::temp_directory_path() / ("signals-learn-" + std::to_string(reinterpret_cast<std::uintptr_t>(this)));
     }
+    dir_ = base_;
+    if (memory_) return;
     auto loaded = learn::load_progress(learn::progress_path(dir_));
     progress_ = std::move(loaded.progress);
     warning_ = std::move(loaded.warning);
+}
+
+std::size_t LearnState::generation() const {
+    std::lock_guard lock{mutex_};
+    return generation_;
+}
+
+void LearnState::switch_locked(std::shared_ptr<const learn::Course> course, std::string id) {
+    if (cancel_) cancel_->cancel();
+    checking_ = false;
+    course_ = std::move(course);
+    course_id_ = std::move(id);
+    ++generation_;
+    dir_ = learn::course_data_dir(base_, course_id_);
+    last_.reset();
+    message_.reset();
+    warning_.reset();
+    progress_ = {};
+    if (memory_) return;
+    auto loaded = learn::load_progress(learn::progress_path(dir_));
+    progress_ = std::move(loaded.progress);
+    warning_ = std::move(loaded.warning);
+}
+
+core::Result<void> LearnState::open_course(learn::Course course, std::string id) {
+    if (id.empty() || id == "." || id == ".." || id.find_first_of("/\\:") != std::string::npos)
+        return core::make_error(core::Errc::invalid_argument, fmt::format(fmt::runtime(tr("learn.error.course_id")), fmt::arg("id", id)));
+    std::lock_guard lock{mutex_};
+    switch_locked(std::make_shared<const learn::Course>(std::move(course)), std::move(id));
+    return {};
+}
+
+void LearnState::open_builtin() {
+    std::lock_guard lock{mutex_};
+    switch_locked(std::shared_ptr<const learn::Course>{&learn::builtin_course(), [](const learn::Course*) {}}, {});
 }
 
 LearnView LearnState::view() const {
@@ -44,7 +81,7 @@ LearnView LearnState::view() const {
 
 const learn::Task* LearnState::active_task() const {
     std::lock_guard lock{mutex_};
-    return course_.find(progress_.active);
+    return course_->find(progress_.active);
 }
 
 int LearnState::variant() const {
@@ -123,8 +160,10 @@ void LearnState::on_run_finished(const FinishedRun& run, UiContext& ui) {
     run_check(ui, *t, std::move(s), {});
 }
 
-void LearnState::run_check(UiContext& ui, const learn::Task& t, learn::Submission s, std::string answer) {
+void LearnState::run_check(UiContext& ui, const learn::Task& task, learn::Submission s, std::string answer) {
     std::shared_ptr<core::CancelToken> token;
+    std::shared_ptr<const learn::Course> course;
+    std::size_t generation = 0;
     int variant = 1;
     {
         std::lock_guard lock{mutex_};
@@ -133,19 +172,23 @@ void LearnState::run_check(UiContext& ui, const learn::Task& t, learn::Submissio
         message_.reset();
         token = cancel_ = std::make_shared<core::CancelToken>();
         variant = progress_.variant;
+        course = course_;
+        generation = generation_;
     }
-    auto work = [this, &t, s = std::move(s), answer = std::move(answer), token, variant] {
-        auto r = learn::check_task(t, variant, s, *token);
+    auto work = [this, id = task.id, course, generation, s = std::move(s), answer = std::move(answer), token, variant] {
+        const auto* found = course->find(id);
+        auto r = found ? learn::check_task(*found, variant, s, *token) : core::Result<learn::CheckResult>{core::make_error(core::Errc::invalid_argument, id)};
         std::lock_guard lock{mutex_};
+        if (generation != generation_) return;
         checking_ = false;
         if (!r) {
             message_ = r.error().code == core::Errc::cancelled ? tr("tui.learn.cancelled") : r.error().message;
             return;
         }
-        if (progress_.active == t.id && progress_.variant == variant) last_ = *r;
-        learn::record_check(progress_, t.id, *r, answer, learn::now_text(), variant);
+        if (progress_.active == id && progress_.variant == variant) last_ = *r;
+        learn::record_check(progress_, id, *r, answer, learn::now_text(), variant);
         if (r->passed && s.sig) {
-            const auto keep = learn::solution_path(dir_, t.id);
+            const auto keep = learn::solution_path(dir_, id);
             std::error_code ec;
             std::filesystem::create_directories(keep.parent_path(), ec);
             (void)io::write_file_atomic(keep, *s.sig);
@@ -165,7 +208,7 @@ void LearnState::run_check(UiContext& ui, const learn::Task& t, learn::Submissio
 
 bool LearnState::next_hint() {
     std::lock_guard lock{mutex_};
-    const auto* t = course_.find(progress_.active);
+    const auto* t = course_->find(progress_.active);
     if (!t) return false;
     auto& tp = progress_.tasks[t->id];
     if (static_cast<std::size_t>(tp.hints) >= t->text().hints.size()) return false;
@@ -211,7 +254,12 @@ core::Result<std::filesystem::path> LearnState::write_report(const std::filesyst
         std::lock_guard lock{mutex_};
         p = progress_;
     }
-    const auto text = learn::progress_report(course_, p, core::version(), learn::now_text().substr(0, 10),
+    std::shared_ptr<const learn::Course> course;
+    {
+        std::lock_guard lock{mutex_};
+        course = course_;
+    }
+    const auto text = learn::progress_report(*course, p, core::version(), learn::now_text().substr(0, 10),
                                              [this](std::string_view id) { return read_file(learn::solution_path(dir_, id)); });
     if (auto r = io::write_file_atomic(out, text); !r) return std::unexpected{r.error()};
     return out;

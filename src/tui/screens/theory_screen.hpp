@@ -38,6 +38,7 @@ public:
     std::vector<JumpTarget> jump_targets() const override;
     std::optional<std::string> explain_at(int x, int y) const override;
     std::vector<MenuItem> context_menu(int x, int y) override;
+    std::vector<Command> commands() override;
 
     ftxui::Box area(std::string_view id) const;
     std::optional<std::size_t> focused_link() const { return focused_link_; }
@@ -104,7 +105,8 @@ private:
     bool small_contents_ = false;
     std::size_t seen_version_ = static_cast<std::size_t>(-1);
     DocumentLayout doc_;
-    ftxui::Box doc_box_{}, references_box_{};
+    ftxui::Box doc_box_{}, references_box_{}, book_box_{};
+    std::size_t cache_version_ = 0, cache_course_ = 0, seen_books_ = 0;
     std::vector<std::pair<ftxui::Box, std::size_t>> toc_boxes_;
     std::map<std::size_t, std::vector<theory::Block>> cache_;
     std::vector<theory::Block> card_blocks_;

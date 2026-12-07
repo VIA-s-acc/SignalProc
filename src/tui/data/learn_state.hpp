@@ -31,8 +31,12 @@ public:
     LearnState(const learn::Course& course, std::filesystem::path config_dir, std::shared_ptr<PipelineModel> pipeline);
 
     LearnView view() const;
-    const learn::Course& course() const { return course_; }
+    const learn::Course& course() const { return *course_; }
     const std::filesystem::path& config_dir() const { return dir_; }
+    const std::string& course_id() const { return course_id_; }
+    std::size_t generation() const;
+    core::Result<void> open_course(learn::Course course, std::string id);
+    void open_builtin();
     const learn::Task* active_task() const;
     int variant() const;
 
@@ -52,9 +56,12 @@ public:
 private:
     void run_check(UiContext& ui, const learn::Task& t, learn::Submission s, std::string answer);
     void save_locked();
+    void switch_locked(std::shared_ptr<const learn::Course> course, std::string id);
 
-    const learn::Course& course_;
-    std::filesystem::path dir_;
+    std::shared_ptr<const learn::Course> course_;
+    std::string course_id_;
+    std::size_t generation_ = 0;
+    std::filesystem::path base_, dir_;
     std::shared_ptr<PipelineModel> pipeline_;
     mutable std::mutex mutex_;
     learn::Progress progress_;

@@ -26,6 +26,7 @@ void add_analysis_commands(CLI::App& app, CLI::App& filter, Commands& commands);
 void add_pipeline_commands(CLI::App& app, Commands& commands);
 void add_learn_commands(CLI::App& app, Commands& commands);
 void add_migrate_commands(CLI::App& app, Commands& commands);
+void add_book_commands(CLI::App& app, Commands& commands);
 
 int report_error(std::ostream& err, const core::Error& error);
 

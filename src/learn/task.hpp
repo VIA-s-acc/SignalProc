@@ -84,9 +84,10 @@ struct Chapter {
 };
 
 struct Course {
-    std::string title_ru = {}, title_en = {};
+    std::string id = {}, title_ru = {}, title_en = {};
+    std::vector<std::string> books = {};
     std::vector<Chapter> chapters = {};
-    const Task* find(std::string_view id) const;
+    const Task* find(std::string_view task_id) const;
     std::size_t size() const;
     std::string title() const;
 };
@@ -98,6 +99,8 @@ core::Result<FileMap> read_course_dir(const std::filesystem::path& dir);
 const Course& builtin_course();
 core::Result<TaskText> parse_task_text(std::string_view markdown);
 std::vector<const Task*> tasks_for_section(const Course& c, std::string_view section_id);
+std::string course_id(const Course& c, const std::filesystem::path& dir);
+std::vector<std::filesystem::path> course_book_dirs(const Course& c, const std::filesystem::path& dir);
 
 inline constexpr std::string_view kMeasureKinds[] = {"max_error", "snr", "delay", "tone_db", "gain_db", "max_abs", "energy",
                                                      "rms_db", "length", "kept", "field", "samples", "count", "param"};

@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "i18n/i18n.hpp"
+#include "theory/books.hpp"
 #include "theory/text.hpp"
 
 extern const char kSignalsTheoryBook[];
@@ -15,6 +16,8 @@ extern const char kSignalsSettings[];
 extern const char kSignalsSettingsEn[];
 extern const char kSignalsLearn[];
 extern const char kSignalsLearnEn[];
+extern const char kSignalsBooks[];
+extern const char kSignalsBooksEn[];
 
 namespace signals::theory {
 namespace {
@@ -67,7 +70,9 @@ Section parse_heading(std::string_view line, int level) {
     return s;
 }
 
-std::vector<Section> parse_book(std::string_view text) {
+}  // namespace
+
+std::vector<Section> parse_sections(std::string_view text) {
     const auto lines = split_lines(text);
     std::vector<Section> out;
     std::vector<std::size_t> starts;
@@ -104,16 +109,42 @@ std::vector<Section> parse_book(std::string_view text) {
     return out;
 }
 
+namespace {
+
+const std::vector<Section>& builtin_sections() {
+    if (language() == Language::en) {
+        static const std::vector<Section> en = parse_sections(std::string{kSignalsTheoryBookEn} + "\n" + kSignalsSigFormatEn + "\n" + kSignalsSettingsEn + "\n" + kSignalsLearnEn + "\n" + kSignalsBooksEn);
+        return en;
+    }
+    static const std::vector<Section> ru = parse_sections(std::string{kSignalsTheoryBook} + "\n" + kSignalsSigFormat + "\n" + kSignalsSettings + "\n" + kSignalsLearn + "\n" + kSignalsBooks);
+    return ru;
+}
+
+struct Combined {
+    std::size_t version = static_cast<std::size_t>(-1);
+    std::vector<Section> all;
+};
+
 }  // namespace
 
 const std::vector<Section>& sections() {
-    if (language() == Language::en) {
-        static const std::vector<Section> en = parse_book(std::string{kSignalsTheoryBookEn} + "\n" + kSignalsSigFormatEn + "\n" + kSignalsSettingsEn + "\n" + kSignalsLearnEn);
-        return en;
+    if (books().empty()) return builtin_sections();
+    static Combined cache[2];
+    auto& c = cache[language() == Language::en ? 1 : 0];
+    if (c.version == books_version()) return c.all;
+    c.version = books_version();
+    c.all = builtin_sections();
+    for (const auto& book : books()) {
+        const auto offset = c.all.size();
+        for (auto s : book.sections()) {
+            if (s.parent) *s.parent += offset;
+            c.all.push_back(std::move(s));
+        }
     }
-    static const std::vector<Section> ru = parse_book(std::string{kSignalsTheoryBook} + "\n" + kSignalsSigFormat + "\n" + kSignalsSettings + "\n" + kSignalsLearn);
-    return ru;
+    return c.all;
 }
+
+std::size_t builtin_section_count() { return builtin_sections().size(); }
 
 const Section* find_section(std::string_view id) {
     for (const auto& s : sections())
@@ -122,7 +153,7 @@ const Section* find_section(std::string_view id) {
 }
 
 const Section* find_section_by_number(std::string_view number) {
-    for (const auto& s : sections())
+    for (const auto& s : builtin_sections())
         if (!s.number.empty() && s.number == number) return &s;
     return nullptr;
 }
@@ -168,11 +199,20 @@ std::string search_key(std::string_view text) {
 std::vector<std::size_t> search_sections(std::string_view query) {
     const auto q = search_key(trim(query));
     if (q.empty()) return {};
-    static const auto folded = [] {
-        std::vector<std::pair<std::string, std::string>> out;
-        for (const auto& s : sections()) out.emplace_back(search_key(s.title), search_key(own_body(s)));
-        return out;
-    }();
+    struct Folded {
+        std::size_t version = static_cast<std::size_t>(-1), count = 0;
+        std::vector<std::pair<std::string, std::string>> keys;
+    };
+    static Folded cache[2];
+    auto& f = cache[language() == Language::en ? 1 : 0];
+    const auto& all = sections();
+    if (f.version != books_version() || f.count != all.size()) {
+        f.keys.clear();
+        for (const auto& s : all) f.keys.emplace_back(search_key(s.title), search_key(own_body(s)));
+        f.version = books_version();
+        f.count = all.size();
+    }
+    const auto& folded = f.keys;
     std::vector<std::size_t> titles, bodies;
     for (std::size_t i = 0; i < folded.size(); ++i) {
         if (folded[i].first.find(q) != std::string::npos) titles.push_back(i);

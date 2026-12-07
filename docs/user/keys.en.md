@@ -355,6 +355,8 @@ Generated from the screens' hints (`hints()`). Do not edit by hand: a test check
 | `g` | Unicode/ASCII |
 | `wheel` | scroll |
 | `click` | link, section, block, ▲/▼ more |
+| `k` | books |
+| `O` | open a book |
 
 ## 9 Theory ▸ Tasks
 

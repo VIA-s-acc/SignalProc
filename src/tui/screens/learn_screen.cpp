@@ -41,18 +41,24 @@ std::string mark(learn::TaskState s, bool ascii) {
 
 }  // namespace
 
-LearnScreen::LearnScreen(UiContext& ui) : ui_{ui} {
-    if (ui_.learn) {
-        const auto view = ui_.learn->view();
-        cursor_ = view.progress.active;
-        if (!ui_.learn->course().find(cursor_)) {
-            cursor_.clear();
-            for (const auto& ch : ui_.learn->course().chapters)
-                if (!ch.tasks.empty()) {
-                    cursor_ = ch.tasks.front().id;
-                    break;
-                }
-        }
+LearnScreen::LearnScreen(UiContext& ui) : ui_{ui} { sync_course(); }
+
+void LearnScreen::sync_course() {
+    if (!ui_.learn) return;
+    const auto generation = ui_.learn->generation();
+    if (generation == seen_generation_ && !cursor_.empty()) return;
+    seen_generation_ = generation;
+    texts_ = {};
+    scroll_ = {};
+    const auto view = ui_.learn->view();
+    cursor_ = view.progress.active;
+    if (!ui_.learn->course().find(cursor_)) {
+        cursor_.clear();
+        for (const auto& ch : ui_.learn->course().chapters)
+            if (!ch.tasks.empty()) {
+                cursor_ = ch.tasks.front().id;
+                break;
+            }
     }
 }
 
@@ -169,7 +175,7 @@ const LearnScreen::Texts& LearnScreen::texts() {
     const int variant = view.progress.variant;
     const auto opened = static_cast<std::size_t>(hints_of(view.progress, t->id));
     const auto state = state_of(view.progress, t->id);
-    const auto key = fmt::format("{}|{}|{}|{}|{}", t->id, variant, opened, static_cast<int>(state), language_code(language()));
+    const auto key = fmt::format("{}|{}|{}|{}|{}|{}", t->id, variant, opened, static_cast<int>(state), language_code(language()), seen_generation_);
     if (texts_.key == key) return texts_;
     const auto& text = t->text();
     Texts out;
@@ -207,8 +213,8 @@ std::string LearnScreen::panel_title(Panel p) const {
         const auto v = ui_.learn->view();
         std::size_t solved = 0;
         for (const auto& [id, tp] : v.progress.tasks) solved += tp.state != learn::TaskState::open && ui_.learn->course().find(id);
-        return say("tui.learn.list_title", fmt::arg("solved", solved), fmt::arg("total", ui_.learn->course().size()),
-                   fmt::arg("variant", v.progress.variant));
+        return say(ui_.learn->course_id().empty() ? "tui.learn.list_title" : "tui.learn.list_title_own", fmt::arg("solved", solved),
+                   fmt::arg("total", ui_.learn->course().size()), fmt::arg("variant", v.progress.variant), fmt::arg("course", ui_.learn->course().title()));
     }
     case text_panel: return t ? t->id + " " + t->text().title : tr("tui.sub.tasks");
     case goals_panel: return tr(t && t->kind == learn::TaskKind::answer ? "tui.learn.answer_title" : "tui.learn.goals_title");
@@ -347,6 +353,7 @@ ftxui::Element LearnScreen::render_panel(Panel p, int width, int height) {
 
 ftxui::Element LearnScreen::OnRender() {
     using namespace ftxui;
+    sync_course();
     clickables_.clear();
     row_boxes_.clear();
     notes_.clear();

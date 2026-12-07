@@ -45,3 +45,14 @@ TEST_CASE("signals with no arguments outside a terminal prints help", "[cli]") {
     CHECK(code == 0);
     CHECK(out.find("check") != std::string::npos);
 }
+
+TEST_CASE("tui takes an own course and own books", "[cli][tui]") {
+    std::optional<signals::cli::TuiRequest> req;
+    std::ostringstream out, err;
+    const std::vector<std::string_view> args{"signals", "tui", "--course", "mini", "--book", "a", "--book", "b"};
+    CHECK(signals::cli::run_cli(args, out, err, &req) == 0);
+    REQUIRE(req);
+    REQUIRE(req->course);
+    CHECK(*req->course == std::filesystem::path{"mini"});
+    CHECK(req->books == std::vector<std::filesystem::path>{"a", "b"});
+}

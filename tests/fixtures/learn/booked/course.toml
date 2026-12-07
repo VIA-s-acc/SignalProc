@@ -1,0 +1,4 @@
+id = "booked"
+title = "Курс со своей книгой"
+title_en = "Course with its own book"
+books = ["../../books/mini"]

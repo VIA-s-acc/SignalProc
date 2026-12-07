@@ -181,9 +181,10 @@ DWT, SWT, MODWT и DTCWT сигнала: подполосы, MRA, плитки �
 | `signals migrate <путь…>` | перевести `.sig` старого формата: показать изменения, `--write`, `--check` для CI |
 | `signals blocks`, `signals explain <блок>` | справочник блоков конвейера, описание одного блока с его Python-формой; `--json` |
 | `signals learn …` | учебный путь: `list`, `show`, `start`, `check`, `hint`, `solution`, `variant`, `report`, `lint` |
+| `signals book …` | свои книги для «Учебника»: `lint`, `list`, `show` |
 | `signals completions bash\|zsh\|fish` | скрипт дополнения команд для оболочки |
 | `signals man` | man-страница в формате roff |
-| `signals tui [файл]` | интерфейс; `signals` без аргументов в терминале делает то же |
+| `signals tui [файл]` | интерфейс; `--course`, `--book`; `signals` без аргументов в терминале делает то же |
 
 ## Конвейеры
 
@@ -233,7 +234,7 @@ signals learn check 1.1 --answer "2 -3 0 7 1 -4"
 signals learn report -o report.md
 ```
 
-Свой курс пишется в тех же файлах, что и встроенный, и проверяется командой `signals learn lint --course папка`. Подробности — в [docs/user/learn.md](docs/user/learn.md).
+Свой курс пишется в тех же файлах, что и встроенный, проверяется командой `signals learn lint --course папка` и открывается в интерфейсе: `signals tui --course папка`. Подробности — в [docs/user/learn.md](docs/user/learn.md). Конспект лекций или методичка к курсу становятся своей книгой в «Учебнике» рядом со встроенной: [docs/user/books.md](docs/user/books.md).
 
 ## Документы
 
@@ -244,6 +245,7 @@ signals learn report -o report.md
 | [docs/user/blocks.md](docs/user/blocks.md) | справочник блоков конвейера — генерируется из реестра |
 | [docs/user/sig-format.md](docs/user/sig-format.md) | формат файла конвейера `.sig` |
 | [docs/user/learn.md](docs/user/learn.md) | учебный путь: задания, варианты, отчёт, свой курс |
+| [docs/user/books.md](docs/user/books.md) | свои книги в «Учебнике»: папка, ссылки, `signals book` |
 | [docs/user/python.md](docs/user/python.md) | `.npy` и `.npz`, скрипт и тетрадь по графу, сверка и её допуски |
 | [docs/user/config.md](docs/user/config.md) | папка настроек, файлы программы, переменные окружения |
 | [examples/prak1](examples/prak1) | пример учебной работы: ноутбук и те же задания в Signals |

@@ -33,6 +33,7 @@ struct Block {
     bool gutter = false;
 };
 
+bool external_target(std::string_view target);
 std::vector<Block> parse_markdown(std::string_view md);
 std::vector<Inline> parse_inlines(std::string_view text);
 std::vector<std::string> math_spans(std::string_view md);

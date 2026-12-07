@@ -36,6 +36,7 @@ struct LoadedProgress {
     std::optional<std::string> warning = {};
 };
 
+std::filesystem::path course_data_dir(const std::filesystem::path& config_dir, std::string_view course_id);
 std::filesystem::path progress_path(const std::filesystem::path& config_dir);
 std::filesystem::path work_path(const std::filesystem::path& config_dir, std::string_view id, int variant);
 std::filesystem::path solution_path(const std::filesystem::path& config_dir, std::string_view id);
